@@ -37,7 +37,27 @@ Full catalogue: [docs/FEATURES.md](docs/FEATURES.md).
 
 ## Screenshots
 
-_Screenshots coming soon._
+The whole UI is built from rearrangeable tiles and follows the system theme (dark, light or system), with a selectable accent colour.
+
+**Desktop – dark theme** (Master FX, patterns, parts, sound editor, pads, step sequencer)
+
+![Pulsebox desktop, dark theme](docs/screenshots/desktop-dark.jpg)
+
+**Desktop – light theme**
+
+![Pulsebox desktop, light theme](docs/screenshots/desktop-light.jpg)
+
+**More tiles** – touch pad, dynamic FX slots with per-slot routing, song playlist, sampler, ribbon controller, tube stage and the recordings library
+
+| Dark | Light |
+|---|---|
+| ![More tiles, dark theme](docs/screenshots/tiles-dark.jpg) | ![More tiles, light theme](docs/screenshots/tiles-light.jpg) |
+
+**Phone layout** – the same tiles as a scrollable list
+
+| Dark | Light |
+|---|---|
+| <img src="docs/screenshots/mobile-dark.jpg" alt="Pulsebox on a phone, dark theme" width="300"> | <img src="docs/screenshots/mobile-light.jpg" alt="Pulsebox on a phone, light theme" width="300"> |
 
 ## Architecture
 
