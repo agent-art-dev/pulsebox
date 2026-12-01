@@ -1,0 +1,6 @@
+# Leaks inside system audio libraries that miniaudio dlopen()s while probing
+# backends (static initializers of libjack etc.), not in Pulsebox code.
+leak:ma_context_init__jack
+leak:libjack
+leak:libasound
+leak:libpulse

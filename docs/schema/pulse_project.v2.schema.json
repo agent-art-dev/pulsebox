@@ -1,0 +1,836 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pulsebox.local/schema/pulse_project.v2.schema.json",
+  "title": "Pulsebox project file (schema version 2)",
+  "description": "Mirrors Project.toJson()/fromJson() in app/lib/data/models/project.dart. The app writes compact JSON; on load every key except schemaVersion and a non-empty 'patterns' array is optional and defaults as documented, values are clamped to their ranges, unknown keys are ignored (this schema is strict to catch typos). Files with schemaVersion 1 are migrated by the app; schemaVersion > 2 is rejected. A single-pattern file is described by $defs/PatternFile.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "patterns"
+  ],
+  "properties": {
+    "app": {
+      "const": "pulsebox"
+    },
+    "type": {
+      "const": "project"
+    },
+    "schemaVersion": {
+      "const": 2
+    },
+    "currentPatternIndex": {
+      "type": "integer",
+      "description": "Selected pattern.",
+      "minimum": 0,
+      "maximum": 249,
+      "default": 0
+    },
+    "patterns": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 250,
+      "description": "250 pattern slots; null = empty INIT slot. Shorter arrays are padded with INIT slots.",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/Pattern"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "patternSets": {
+      "type": "array",
+      "maxItems": 4,
+      "description": "4 groups (A..D) x 16 pads: pattern index or null. Missing entries load as null.",
+      "items": {
+        "type": "array",
+        "maxItems": 16,
+        "items": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 249
+        }
+      }
+    },
+    "settings": {
+      "$ref": "#/$defs/GlobalSettings"
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SampleMeta"
+      }
+    },
+    "recordings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EventRecording"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "TableRef": {
+      "type": "string",
+      "description": "Engine table entry by NAME (case-insensitive, fuzzy) or QUERY: alternatives separated by '|', optional '#category' suffix (osc: kick, snare, hat, clap, tom, perc, cymbal, synth, noise, sample, audioIn; filter: off, lowPass, highPass, bandPass) used as fallback, e.g. 'kick 909|kick#kick', 'lpf 24|lpf#lowPass'. On load the app resolves the name against the running engine tables and rewrites it to the exact entry name; when nothing matches, the stored index is kept (clamped). Empty string = use the index."
+    },
+    "Step": {
+      "type": "object",
+      "description": "A step that is ON (off steps are omitted). Drum parts ignore notes (use [60] or []).",
+      "properties": {
+        "n": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 127
+          },
+          "maxItems": 4,
+          "description": "MIDI notes (chord, max 4). Sorted and de-duplicated on load; out-of-range notes are dropped. Default []."
+        },
+        "v": {
+          "type": "number",
+          "description": "Velocity.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.8
+        },
+        "g": {
+          "type": "number",
+          "description": "Gate as fraction of a step (ignored when t is true).",
+          "minimum": 0.02,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "t": {
+          "type": "boolean",
+          "default": false,
+          "description": "Tie into the next step (legato / long notes). Omitted when false."
+        }
+      },
+      "additionalProperties": false
+    },
+    "MotionLane": {
+      "type": "object",
+      "description": "Motion points: step index (\"0\"..\"63\") -> value in the parameter's engine units. Missing steps have no point.",
+      "patternProperties": {
+        "^([0-9]|[1-5][0-9]|6[0-3])$": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PartParams": {
+      "type": "object",
+      "description": "Part sound parameters in engine units (pulse_engine.h). Only NON-DEFAULT values are written by the app; missing keys load as the default. Values are clamped to the range on load; integer params are rounded.",
+      "properties": {
+        "oscType": {
+          "type": "integer",
+          "description": "Index into the engine OSC table (PE_TABLE_OSC). The name in tables.oscType wins when it resolves.",
+          "minimum": 0,
+          "default": 0
+        },
+        "level": {
+          "type": "number",
+          "description": "Part level 0..1. Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.8
+        },
+        "pan": {
+          "type": "number",
+          "description": "Pan -1 (L) .. 1 (R). Motion-capable.",
+          "minimum": -1,
+          "maximum": 1,
+          "default": 0
+        },
+        "pitch": {
+          "type": "number",
+          "description": "Pitch in semitones. Motion-capable.",
+          "minimum": -24,
+          "maximum": 24,
+          "default": 0
+        },
+        "glide": {
+          "type": "number",
+          "description": "Glide 0..1 -> 0..500 ms.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
+        "oscEdit": {
+          "type": "number",
+          "description": "Oscillator edit, model dependent (pulse width, detune, tone ...). Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "filterType": {
+          "type": "integer",
+          "description": "Index into the FILTER table (0 is usually 'Off').",
+          "minimum": 0,
+          "default": 0
+        },
+        "cutoff": {
+          "type": "number",
+          "description": "Cutoff 0..1 -> 20 Hz..20 kHz (exponential). Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1
+        },
+        "resonance": {
+          "type": "number",
+          "description": "Resonance 0..1. Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.1
+        },
+        "egInt": {
+          "type": "number",
+          "description": "Filter EG amount -1..1. Motion-capable.",
+          "minimum": -1,
+          "maximum": 1,
+          "default": 0
+        },
+        "modType": {
+          "type": "integer",
+          "description": "Index into the MOD table.",
+          "minimum": 0,
+          "default": 0
+        },
+        "modDepth": {
+          "type": "number",
+          "description": "Modulation depth 0..1. Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
+        "modSpeed": {
+          "type": "number",
+          "description": "Modulation speed 0..1 (free: 0.05..20 Hz exp; synced types: 1/32..4 bars). Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.3
+        },
+        "attack": {
+          "type": "number",
+          "description": "Attack 0..1 -> 0..2 s (exp). Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
+        "decay": {
+          "type": "number",
+          "description": "Decay/release 0..1 -> 5 ms..4 s (exp); drums: 0.25x..4x natural decay. Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "ampEg": {
+          "type": "number",
+          "description": "Amp EG: 0 = off (organ gate), 1 = on.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1
+        },
+        "mfxSend": {
+          "type": "number",
+          "description": "0/1: part routed through the master FX. Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
+        "ifxOn": {
+          "type": "number",
+          "description": "0/1: insert FX on. Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
+        "ifxType": {
+          "type": "integer",
+          "description": "Index into the IFX table.",
+          "minimum": 0,
+          "default": 0
+        },
+        "ifxEdit": {
+          "type": "number",
+          "description": "Insert FX edit 0..1. Motion-capable.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "mute": {
+          "type": "number",
+          "description": "0/1 part muted.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0
+        },
+        "voiceAssign": {
+          "type": "integer",
+          "description": "0 Mono1 (retrigger), 1 Mono2 (legato), 2 Poly1 (4 voices, oldest stolen), 3 Poly2 (4 voices, same note reuses voice).",
+          "minimum": 0,
+          "maximum": 3,
+          "default": 0
+        },
+        "motionSeq": {
+          "type": "integer",
+          "description": "Motion sequence playback: 0 off, 1 smooth (interpolated), 2 trigger hold (latched per step).",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 0
+        },
+        "sampleSlot": {
+          "type": "integer",
+          "description": "User sample slot (-1 none); used by SAMPLE oscillator types.",
+          "minimum": -1,
+          "maximum": 127,
+          "default": -1
+        },
+        "sampleGain": {
+          "type": "number",
+          "description": "Sample play gain in dB 0..12.",
+          "minimum": 0,
+          "maximum": 12,
+          "default": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "Part": {
+      "type": "object",
+      "description": "One of the 16 parts of a pattern. All keys optional on load.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "default": "PART",
+          "description": "Display name (<= ~8 chars look best)."
+        },
+        "p": {
+          "$ref": "#/$defs/PartParams"
+        },
+        "tables": {
+          "type": "object",
+          "description": "Names/queries of the table params (written whenever set).",
+          "properties": {
+            "oscType": {
+              "$ref": "#/$defs/TableRef"
+            },
+            "filterType": {
+              "$ref": "#/$defs/TableRef"
+            },
+            "modType": {
+              "$ref": "#/$defs/TableRef"
+            },
+            "ifxType": {
+              "$ref": "#/$defs/TableRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "steps": {
+          "type": "object",
+          "description": "ON steps by absolute step index \"0\"..\"63\" (bar b, step s -> b*16+s). Steps >= pattern length are kept but not played.",
+          "patternProperties": {
+            "^([0-9]|[1-5][0-9]|6[0-3])$": {
+              "$ref": "#/$defs/Step"
+            }
+          },
+          "additionalProperties": false
+        },
+        "motion": {
+          "type": "object",
+          "description": "Motion sequences per motion-capable parameter. Played only when p.motionSeq != 0.",
+          "properties": {
+            "level": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "pan": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "pitch": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "oscEdit": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "cutoff": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "resonance": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "egInt": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "modDepth": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "modSpeed": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "attack": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "decay": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "mfxSend": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "ifxOn": {
+              "$ref": "#/$defs/MotionLane"
+            },
+            "ifxEdit": {
+              "$ref": "#/$defs/MotionLane"
+            }
+          },
+          "additionalProperties": false
+        },
+        "lastNote": {
+          "type": "integer",
+          "description": "Default note for new steps / trigger pads (written when != 60).",
+          "minimum": 0,
+          "maximum": 127,
+          "default": 60
+        }
+      },
+      "additionalProperties": false
+    },
+    "MfxMotion": {
+      "type": "object",
+      "description": "Master-FX motion: step index -> [on, x, y]; on is 0/1 or null (no data), x/y 0..1 or null.",
+      "patternProperties": {
+        "^([0-9]|[1-5][0-9]|6[0-3])$": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "prefixItems": [
+            {
+              "enum": [
+                0,
+                1,
+                null
+              ]
+            },
+            {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Pattern": {
+      "type": "object",
+      "description": "One pattern. All keys optional on load (defaults shown); unknown keys are ignored by the app but rejected here.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "default": "INIT",
+          "description": "Pattern name (UI truncates to 24 chars)."
+        },
+        "bpm": {
+          "type": "number",
+          "description": "Tempo.",
+          "minimum": 20,
+          "maximum": 300,
+          "default": 120
+        },
+        "swing": {
+          "type": "number",
+          "description": "Swing: fraction of a step odd steps are shifted.",
+          "minimum": -0.75,
+          "maximum": 0.75,
+          "default": 0
+        },
+        "lengthBars": {
+          "type": "integer",
+          "description": "Length in bars (LENGTH = lengthBars*16 steps).",
+          "minimum": 1,
+          "maximum": 4,
+          "default": 1
+        },
+        "beat": {
+          "enum": [
+            "sixteenth",
+            "thirtySecond",
+            "eighthTriplet",
+            "sixteenthTriplet"
+          ],
+          "default": "sixteenth",
+          "description": "Note value of one step."
+        },
+        "level": {
+          "type": "number",
+          "description": "Pattern level.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.8
+        },
+        "key": {
+          "type": "integer",
+          "description": "KEY pitch class (0 = C .. 11 = B).",
+          "minimum": 0,
+          "maximum": 11,
+          "default": 0
+        },
+        "scale": {
+          "enum": [
+            "chromatic",
+            "major",
+            "dorian",
+            "phrygian",
+            "lydian",
+            "mixolydian",
+            "minor",
+            "locrian",
+            "harmonicMinor",
+            "melodicMinor",
+            "majorPentatonic",
+            "minorPentatonic",
+            "blues",
+            "wholeTone",
+            "diminished",
+            "hungarianMinor",
+            "phrygianDominant",
+            "japanese"
+          ],
+          "default": "minor",
+          "description": "SCALE for keyboard/chord/touch-scale pads."
+        },
+        "chordSet": {
+          "type": "integer",
+          "description": "CHORD SET: 0 triad, 1 7th, 2 sus4, 3 sus2, 4 power, 5 add9, 6 6th, 7 spread.",
+          "minimum": 0,
+          "maximum": 7,
+          "default": 0
+        },
+        "grooveType": {
+          "type": "integer",
+          "description": "Index into the GROOVE table (0 = off). tables.groove wins when it resolves.",
+          "minimum": 0,
+          "default": 0
+        },
+        "grooveDepth": {
+          "type": "number",
+          "description": "Groove depth.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "mfxType": {
+          "type": "integer",
+          "description": "Index into the MFX table. tables.mfx wins when it resolves.",
+          "minimum": 0,
+          "default": 0
+        },
+        "mfxHold": {
+          "type": "boolean",
+          "default": false,
+          "description": "Touch pad keeps the master effect on after release."
+        },
+        "chainRepeat": {
+          "type": "integer",
+          "description": "How often the pattern plays before chainTo.",
+          "minimum": 1,
+          "maximum": 64,
+          "default": 1
+        },
+        "chainTo": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 249,
+          "default": null,
+          "description": "Pattern index that follows after chainRepeat loops; null = loop forever."
+        },
+        "arpType": {
+          "type": "integer",
+          "description": "Index into the ARP table. tables.arp wins when it resolves.",
+          "minimum": 0,
+          "default": 0
+        },
+        "activeParts": {
+          "type": "integer",
+          "description": "Optional (additive, UI only): number of parts the user added to this pattern (1-16). The UI lists parts 0..activeParts-1 (never hiding a part with steps or motion); absent = parts up to the last one with content. The engine always plays all 16 parts.",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "tables": {
+          "type": "object",
+          "description": "Names/queries for mfx, groove, arp. If the object is missing or empty the defaults {mfx:'delay', groove:'off', arp:'up|gate'} apply.",
+          "properties": {
+            "mfx": {
+              "$ref": "#/$defs/TableRef"
+            },
+            "groove": {
+              "$ref": "#/$defs/TableRef"
+            },
+            "arp": {
+              "$ref": "#/$defs/TableRef"
+            }
+          },
+          "additionalProperties": false
+        },
+        "parts": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/Part"
+          },
+          "description": "Parts 1..16. Missing trailing parts load as the default kit part of that slot (1 KICK, 2 SNARE, 3 CLAP, 4 C.HAT, 5 O.HAT, 6 TOM, 7 PERC, 8 CYMBAL, 9 RIM, 10 SHAKER, 11 BASS, 12 LEAD, 13 PAD, 14 CHORD, 15 PLUCK, 16 FX)."
+        },
+        "mfxMotion": {
+          "$ref": "#/$defs/MfxMotion"
+        }
+      },
+      "additionalProperties": false
+    },
+    "GlobalSettings": {
+      "type": "object",
+      "description": "Project-wide settings. All keys optional.",
+      "properties": {
+        "metronomeMode": {
+          "enum": [
+            "off",
+            "on",
+            "rec0",
+            "rec1",
+            "rec2"
+          ],
+          "default": "rec1",
+          "description": "on = clicks while playing; recN = clicks while recording with N bars count-in."
+        },
+        "metronomeLevel": {
+          "type": "number",
+          "description": "Metronome level.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.5
+        },
+        "midiChannel": {
+          "type": "integer",
+          "description": "Global MIDI channel.",
+          "minimum": 1,
+          "maximum": 16,
+          "default": 1
+        },
+        "clockMode": {
+          "enum": [
+            "internal",
+            "auto",
+            "external"
+          ],
+          "default": "auto"
+        },
+        "midiNoteOut": {
+          "type": "boolean",
+          "default": true
+        },
+        "touchScaleRange": {
+          "type": "integer",
+          "description": "Touch scale range in octaves.",
+          "minimum": 1,
+          "maximum": 4,
+          "default": 2
+        },
+        "audioInThru": {
+          "type": "boolean",
+          "default": false
+        },
+        "inputGain": {
+          "type": "number",
+          "description": "Input gain (linear).",
+          "minimum": 0,
+          "maximum": 4,
+          "default": 1
+        },
+        "masterLevel": {
+          "type": "number",
+          "description": "Master level.",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.8
+        },
+        "recordQuantize": {
+          "type": "boolean",
+          "default": true,
+          "description": "Quantize live-recorded notes to the nearest step."
+        }
+      },
+      "additionalProperties": false
+    },
+    "SampleMeta": {
+      "type": "object",
+      "description": "User sample slot metadata. The audio is NOT in the file (app-local sample store, keyed by audioKey); entries whose audio is missing load but stay silent.",
+      "required": [
+        "slot",
+        "audioKey",
+        "frames"
+      ],
+      "properties": {
+        "slot": {
+          "type": "integer",
+          "description": "Sample slot.",
+          "minimum": 0,
+          "maximum": 127
+        },
+        "name": {
+          "type": "string",
+          "default": "SAMPLE"
+        },
+        "audioKey": {
+          "type": "string",
+          "description": "Key of the audio in the app's sample store (several slots may share one, e.g. slices)."
+        },
+        "frames": {
+          "type": "integer",
+          "description": "Frames of the stored audio (> 0).",
+          "minimum": 1
+        },
+        "channels": {
+          "type": "integer",
+          "description": "1 or 2.",
+          "minimum": 1,
+          "maximum": 2,
+          "default": 1
+        },
+        "sampleRate": {
+          "type": "integer",
+          "description": "Hz.",
+          "minimum": 1000,
+          "maximum": 384000,
+          "default": 48000
+        },
+        "start": {
+          "type": "integer",
+          "description": "Region start frame.",
+          "minimum": 0,
+          "default": 0
+        },
+        "end": {
+          "type": "integer",
+          "description": "Region end frame (exclusive); default = frames.",
+          "minimum": 1
+        },
+        "loopStart": {
+          "type": "integer",
+          "description": "Loop start frame, -1 = no loop.",
+          "minimum": -1,
+          "default": -1
+        },
+        "rootNote": {
+          "type": "integer",
+          "description": "MIDI note of original pitch.",
+          "minimum": 0,
+          "maximum": 127,
+          "default": 60
+        }
+      },
+      "additionalProperties": false
+    },
+    "PerfEvent": {
+      "type": "array",
+      "description": "[timeMs, type, ...args]. Args by type: pattern [index]; play/stop []; noteOn [part, note, velocity]; noteOff [part, note]; partParam [part, paramId, value]; globalParam [paramId, value]; tempo [bpm]; mute [part, 0|1]; stepJump [held step indices...]. paramId = PartParam/GlobalParam id of pulse_engine.h.",
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "enum": [
+            "pattern",
+            "play",
+            "stop",
+            "noteOn",
+            "noteOff",
+            "partParam",
+            "globalParam",
+            "tempo",
+            "mute",
+            "stepJump"
+          ]
+        }
+      ],
+      "items": {
+        "type": "number"
+      }
+    },
+    "EventRecording": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "default": "REC"
+        },
+        "createdAt": {
+          "type": "integer",
+          "description": "Creation time, ms since epoch.",
+          "minimum": 0,
+          "default": 0
+        },
+        "lengthMs": {
+          "type": "integer",
+          "description": "Length; default = time of the last event.",
+          "minimum": 0
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PerfEvent"
+          },
+          "description": "Sorted by time on load (stable)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "PatternFile": {
+      "type": "object",
+      "description": "Single-pattern .pulse file (export/import pattern, MCP pattern exchange).",
+      "required": [
+        "schemaVersion",
+        "type",
+        "pattern"
+      ],
+      "properties": {
+        "app": {
+          "const": "pulsebox"
+        },
+        "type": {
+          "const": "pattern"
+        },
+        "schemaVersion": {
+          "const": 2
+        },
+        "pattern": {
+          "$ref": "#/$defs/Pattern"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

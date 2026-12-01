@@ -1,0 +1,61 @@
+# ---- OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.idea/
+.vscode/
+*.iml
+
+# ---- secrets / local config
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# ---- Flutter / Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+pubspec_overrides.yaml
+coverage/
+
+# ---- Node (packages/pulse_mcp)
+node_modules/
+dist/
+dist-test/
+packages/pulse_mcp/wasm/
+packages/pulse_mcp/test-workspace*/
+npm-debug.log*
+
+# ---- Python (tools, ziglang)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# ---- C++ / CMake
+packages/pulse_engine/native_test/build*/
+packages/pulse_engine/native_test/out/
+packages/pulse_engine/native_test/dsp/build*/
+packages/pulse_engine/native_test/dsp/out/
+packages/pulse_engine/web_build/out/
+CMakeCache.txt
+CMakeFiles/
+cmake-build-*/
+compile_commands.json
+
+# ---- generated audio / demo output
+packages/pulse_mcp/examples/*
+!packages/pulse_mcp/examples/README.md
+*.wav
+*.mp3
+*.flac
+*.aiff
+*.pulse

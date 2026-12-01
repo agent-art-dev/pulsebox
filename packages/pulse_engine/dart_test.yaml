@@ -1,0 +1,6 @@
+# Tests tagged `native` need the compiled C++ engine (built by hook/build.dart)
+# and are skipped by default. Run them with:
+#   dart test --run-skipped -t native
+tags:
+  native:
+    skip: 'Needs the native engine; run: dart test --run-skipped -t native'

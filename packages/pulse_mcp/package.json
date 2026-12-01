@@ -1,0 +1,37 @@
+{
+  "name": "pulsebox-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Pulsebox: lets Claude Code and other agents compose, render and analyse grooves (headless WebAssembly engine + live link to the Pulsebox app).",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "pulsebox-mcp": "dist/index.js" },
+  "main": "dist/index.js",
+  "files": ["dist", "wasm", "README.md"],
+  "scripts": {
+    "copy-wasm": "node scripts/copy-wasm.mjs",
+    "build": "node scripts/copy-wasm.mjs && tsc -p tsconfig.json && node scripts/post-build.mjs",
+    "build:test": "tsc -p tsconfig.test.json",
+    "test": "npm run build && npm run build:test && node --test --test-concurrency=1 dist-test/test/*.test.js",
+    "test:unit": "npm run build:test && node --test dist-test/test/unit.*.test.js",
+    "start": "node dist/index.js",
+    "start:http": "node dist/index.js --http",
+    "demo": "npm run build && npm run build:test && node dist-test/test/agent_session.js",
+    "demo:studio": "npm run build && npm run build:test && node dist-test/test/studio_demo.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@types/node": "^22.0.0",
+    "@types/ws": "^8.18.1",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "typescript": "^7.0.2"
+  }
+}

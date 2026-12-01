@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "pulsebox": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["packages/pulse_mcp/dist/index.js"],
+      "env": {}
+    }
+  }
+}

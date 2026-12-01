@@ -1,0 +1,20 @@
+name: pulse_engine
+description: >-
+  Realtime groovebox audio engine (C++17 + miniaudio) for Pulsebox, compiled by
+  a Dart build hook and exposed through @Native FFI bindings; on the web the
+  same core runs as WebAssembly in an AudioWorklet (dart:js_interop).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  code_assets: ^2.2.0
+  ffi: ^2.1.4
+  hooks: ^2.2.0
+  native_toolchain_c: ^0.19.6
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.15
