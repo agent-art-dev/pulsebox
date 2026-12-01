@@ -1,4 +1,6 @@
-# Pulsebox
+<p align="center"><img src="app/web/icons/Icon-512.png" alt="Pulsebox logo" width="128"></p>
+
+<h1 align="center">Pulsebox</h1>
 
 Pulsebox is a multi-platform **software groovebox** inspired by classic hardware grooveboxes:
 16 parts, a step sequencer with motion recording, trigger / keyboard / sequencer pads, an XY touch

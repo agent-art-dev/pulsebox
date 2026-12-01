@@ -73,15 +73,7 @@ class _WideBar extends StatelessWidget {
         child: Row(
           children: <Widget>[
             if (roomy) ...<Widget>[
-              Text(
-                'Pulsebox',
-                style: TextStyle(
-                  color: Pc.accent,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 17,
-                  letterSpacing: 0.2,
-                ),
-              ),
+              const PulseboxLogo(height: 34),
               const SizedBox(width: 16),
             ],
             const Expanded(child: PatternDisplay(showArrows: true)),
@@ -902,6 +894,30 @@ class _Swatch extends StatelessWidget {
                 : null,
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// The Pulsebox mark (a loudspeaker box with bass pressure waves). Two
+/// renditions keep the waves readable on dark and light backgrounds.
+class PulseboxLogo extends StatelessWidget {
+  const PulseboxLogo({super.key, this.height = 34});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = Pc.isDark ? 'assets/logo/mark_dark.png' : 'assets/logo/mark_light.png';
+    return Tooltip(
+      message: 'Pulsebox',
+      child: Image.asset(
+        asset,
+        key: const ValueKey<String>('pulsebox-logo'),
+        height: height,
+        filterQuality: FilterQuality.medium,
+        semanticLabel: 'Pulsebox',
       ),
     );
   }
