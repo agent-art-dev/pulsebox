@@ -226,6 +226,8 @@ class SongPlayBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
+                const Expanded(flex: 2, child: ArrangeRecButton()),
+                const SizedBox(width: 6),
                 Expanded(
                   flex: 2,
                   child: LampButton(
@@ -247,9 +249,14 @@ class SongPlayBar extends StatelessWidget {
             songs,
             songs.position,
             songs.playingSong,
+            songs.arranging,
+            songs.arrangedLoops,
           ]),
           debugLabel: 'song-status',
-          select: () => songStatusText(gb),
+          select: () => songs.arranging.value
+              ? '● Recording arrangement – switch patterns live · '
+                  '${songs.arrangedLoops.value} loop${songs.arrangedLoops.value == 1 ? '' : 's'} written'
+              : songStatusText(gb),
           builder: (context, text, _) => Text(
             text,
             key: const ValueKey<String>('song-status'),
@@ -259,6 +266,77 @@ class SongPlayBar extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// ● REC (arrangement): play and switch patterns live – every loop is
+/// written into the selected song (same pattern in a row = one block).
+class ArrangeRecButton extends StatelessWidget {
+  const ArrangeRecButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final gb = SessionScope.of(context);
+    final songs = gb.songs;
+    return ValueListenableBuilder<bool>(
+      valueListenable: songs.arranging,
+      builder: (context, on, _) => LampButton(
+        key: const ValueKey<String>('song-arrange'),
+        label: 'REC',
+        icon: Icons.fiber_manual_record_rounded,
+        semanticLabel: on ? 'Stop recording the arrangement' : 'Record arrangement',
+        lit: on,
+        filled: on,
+        color: Pc.record,
+        tooltip: on
+            ? 'Stop: the loop playing now is kept when at least half has played'
+            : 'Record an arrangement live: play and switch patterns (pattern '
+                  'list, pattern set pads, ◀ ▶) – every loop is written into '
+                  'this song, repeats become blocks',
+        onPressed: () async {
+          if (on) {
+            final n = songs.stopArrange();
+            gb.session.message.value =
+                n == 0 ? 'Nothing recorded' : '$n loop${n == 1 ? '' : 's'} written into the song';
+            return;
+          }
+          var replace = false;
+          if (!songs.song.isEmpty) {
+            final r = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                key: const ValueKey<String>('arrange-dialog'),
+                title: const Text('Record arrangement'),
+                content: Text(
+                  '“${songs.song.name}” already has ${songs.blocks.length} '
+                  'block${songs.blocks.length == 1 ? '' : 's'}. Append the new '
+                  'loops at the end or replace the song?',
+                ),
+                actions: <Widget>[
+                  TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+                  TextButton(
+                    key: const ValueKey<String>('arrange-replace'),
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: const Text('Replace'),
+                  ),
+                  FilledButton(
+                    key: const ValueKey<String>('arrange-append'),
+                    onPressed: () => Navigator.of(context).pop(false),
+                    child: const Text('Append'),
+                  ),
+                ],
+              ),
+            );
+            if (r == null) return;
+            replace = r;
+          }
+          if (gb.needsAudioUnlock) {
+            unawaited(gb.unlockAudio().catchError((Object _) {}));
+          }
+          songs.startArrange(replace: replace);
+        },
+      ),
     );
   }
 }
@@ -363,6 +441,7 @@ class SongTimeline extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 6),
                 child: _BlockChip(
                   block: blocks[i],
+                  bars: gb.session.patternAt(blocks[i].pattern).lengthBars * blocks[i].repeats,
                   name: gb.patterns.nameOf(blocks[i].pattern),
                   selected: i == selected,
                   playing: i == playingBlock,
@@ -380,6 +459,7 @@ class SongTimeline extends StatelessWidget {
 class _BlockChip extends StatelessWidget {
   const _BlockChip({
     required this.block,
+    required this.bars,
     required this.name,
     required this.selected,
     required this.playing,
@@ -387,6 +467,10 @@ class _BlockChip extends StatelessWidget {
   });
 
   final SongBlock block;
+
+  /// Bars the block plays (pattern length × repeats): sets the chip width,
+  /// so the timeline reads like an arrangement.
+  final int bars;
   final String name;
   final bool selected;
   final bool playing;
@@ -414,7 +498,7 @@ class _BlockChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Container(
-            width: 96,
+            width: (72 + 8.0 * bars).clamp(88.0, 240.0).toDouble(),
             padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
             decoration: BoxDecoration(
               color: bg,
@@ -459,7 +543,7 @@ class _BlockChip extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  name,
+                  '$bars bar${bars == 1 ? '' : 's'} · $name',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: Pc.textMuted, fontSize: 11),

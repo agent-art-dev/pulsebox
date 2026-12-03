@@ -25,6 +25,7 @@ export 'controllers/song_controller.dart';
 export 'controllers/transport_controller.dart';
 export 'groovebox.dart';
 export 'groovebox_session.dart';
+export 'midi_file.dart';
 export 'param_format.dart';
 export 'perf/bench.dart';
 export 'perf/perf_stats.dart';

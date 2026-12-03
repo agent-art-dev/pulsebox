@@ -51,6 +51,8 @@ class PadsTile extends StatelessWidget {
                         Expanded(child: PadModeMenu()),
                         SizedBox(width: 6),
                         RollHoldButton(),
+                        SizedBox(width: 6),
+                        FillButton(),
                       ],
                     ),
                   ),
@@ -65,6 +67,8 @@ class PadsTile extends StatelessWidget {
                     SizedBox(width: 176, child: PadModeMenu()),
                     SizedBox(width: 6),
                     RollHoldButton(),
+                    SizedBox(width: 6),
+                    FillButton(),
                     SizedBox(width: 6),
                     Expanded(child: StepButtons(compact: true)),
                   ],
@@ -401,6 +405,79 @@ class _RollHoldButtonState extends State<RollHoldButton> {
               'Roll',
               style: PulseText.button.copyWith(
                 color: held ? Pc.onAccent : Pc.text,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// FILL: steps with the FILL condition play while it is on (!FILL steps
+/// rest). Hold = momentary; a short tap latches / unlatches.
+class FillButton extends StatefulWidget {
+  const FillButton({super.key, this.width = 56, this.height = 44});
+
+  final double width;
+  final double height;
+
+  @override
+  State<FillButton> createState() => _FillButtonState();
+}
+
+class _FillButtonState extends State<FillButton> {
+  DateTime? _down;
+  bool _wasOn = false;
+  PerformanceController? _perf;
+
+  void _press() {
+    final perf = SessionScope.of(context).performance;
+    _perf = perf;
+    _down = DateTime.now();
+    _wasOn = perf.fill.value;
+    perf.setFill(true);
+  }
+
+  void _release() {
+    final perf = _perf;
+    final down = _down;
+    if (perf == null || down == null) return;
+    _down = null;
+    final tap = DateTime.now().difference(down) < const Duration(milliseconds: 250);
+    // tap: toggle the latch; hold: momentary (off on release)
+    perf.setFill(tap ? !_wasOn : false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final perf = SessionScope.of(context).performance;
+    return ValueListenableBuilder<bool>(
+      valueListenable: perf.fill,
+      builder: (context, on, _) => Tooltip(
+        message: 'FILL: hold for a fill, tap to latch. Steps with the FILL '
+            'condition play, !FILL steps rest',
+        child: Semantics(
+          button: true,
+          toggled: on,
+          label: 'Fill',
+          child: Listener(
+            key: const ValueKey<String>('btn-fill'),
+            onPointerDown: (_) => _press(),
+            onPointerUp: (_) => _release(),
+            onPointerCancel: (_) => _release(),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 60),
+              width: widget.width,
+              height: widget.height,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? Pc.accent : Pc.panelRaised,
+                borderRadius: BorderRadius.circular(PulseTheme.radiusControl),
+              ),
+              child: Text(
+                'Fill',
+                style: PulseText.button.copyWith(color: on ? Pc.onAccent : Pc.text),
               ),
             ),
           ),

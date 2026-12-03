@@ -219,6 +219,16 @@ class PerformanceController extends SessionController {
     notifyListeners();
   }
 
+  /// FILL (v3.1): while on, steps with the FILL condition play and !FILL
+  /// steps rest. Momentary (hold) or latched from the UI.
+  final ValueNotifier<bool> fill = ValueNotifier<bool>(false);
+
+  void setFill(bool on) {
+    if (fill.value == on) return;
+    fill.value = on;
+    session.commands.setGlobalParam(GlobalParam.fill, on ? 1 : 0);
+  }
+
   void _writeRoll(int part, int step) {
     if (step < 0) return;
     session.updatePart(part, (x) => x.withMotionPoint(PartParam.roll, step, 1));
@@ -660,6 +670,7 @@ class PerformanceController extends SessionController {
     heldPads.dispose();
     touchPosition.dispose();
     touchNote.dispose();
+    fill.dispose();
     super.dispose();
   }
 }

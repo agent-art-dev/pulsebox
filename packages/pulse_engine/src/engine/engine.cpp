@@ -390,6 +390,7 @@ void Engine::applyPerfGlobal(int id, float old) noexcept {
       for (Part& p : parts_) p.setGlobalTune(perf_[PE_G_TRANSPOSE], perf_[PE_G_MASTER_TUNE]);
       break;
     case PE_G_TUBE_ON: tube_.setOn(v >= 0.5f); break;
+    case PE_G_FILL: seq_.setFill(v >= 0.5f); break;
     case PE_G_TUBE_GAIN: tube_.setGain(v); break;
     default: break;  // MFX on/x/y, metronome: read per block
   }
@@ -561,6 +562,7 @@ void Engine::apply(const Command& c) noexcept {
       for (int i = 0; i < kNotesPerStep; ++i) s.notes[i] = c.n[i];
       s.velocity = clampf(c.u.f.v1, 0.0f, 1.0f);
       s.gate = clampf(c.u.f.v2, 0.0f, PE_MAX_GATE_STEPS);
+      if (s.on) decodeStepFlags(s, static_cast<uint32_t>(c.extra));
       target().steps[c.part][static_cast<uint8_t>(c.a)] = s;
       break;
     }
@@ -1036,7 +1038,10 @@ void Engine::renderSegment(float* out, float* out4, int inOffset, int n) noexcep
       bus.sendL[j] = sendL_[j] + s;
       bus.sendR[j] = sendR_[j] + s;
     }
-    for (Part& p : parts_) p.render(m, ctx, bus);
+    for (int pi = 0; pi < kNumParts; ++pi) {
+      if (playing) ctx.step = seq_.partStep(pi);  // polymeter parts: their own position
+      parts_[pi].render(m, ctx, bus);
+    }
   }
 
   // ---- FX slots: routing graph in index order (inputs are lower slots only)

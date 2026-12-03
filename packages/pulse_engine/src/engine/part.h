@@ -147,6 +147,7 @@ class Part {
   void updateEnvelopes() noexcept;
   void updateMix() noexcept;
   void updateMod() noexcept;
+  static int lowpassFilter() noexcept;
   void updateTune() noexcept;
   void evaluateMotion(const PartContext& ctx) noexcept;
   float lfoValue(const PartContext& ctx, int n) noexcept;
@@ -191,6 +192,7 @@ class Part {
   float transpose_ = 0.0f, masterCents_ = 0.0f, tune_ = 0.0f;
   float bendTarget_ = 0.0f, bendCur_ = 0.0f;
   float lfoPhase_ = 0.0f;
+  float editModNow_ = 0.0f, edit2ModNow_ = 0.0f;  // last block's edit modulation (note-on)
   float lfoHz_ = 1.0f;
   float shValue_ = 0.0f, shPrev_ = 0.0f;
   Rng rng_;

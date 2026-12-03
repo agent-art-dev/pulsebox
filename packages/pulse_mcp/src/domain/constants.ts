@@ -60,7 +60,7 @@ export type PartParamName =
   | 'egInt' | 'modType' | 'modDepth' | 'modSpeed' | 'attack' | 'decay' | 'ampEg' | 'mfxSend' | 'ifxOn'
   | 'ifxType' | 'ifxEdit' | 'mute' | 'voiceAssign' | 'motionSeq' | 'sampleSlot' | 'sampleGain'
   | 'oscWave' | 'oscEdit2' | 'drive' | 'modDest' | 'modSync' | 'fineTune' | 'roll' | 'swingSw' | 'accentGroup'
-  | 'fxSelect' | 'chokeGroup' | 'outBus' | 'glideMode' | 'partKind' | 'baseNote';
+  | 'fxSelect' | 'chokeGroup' | 'outBus' | 'glideMode' | 'partKind' | 'baseNote' | 'partLength';
 
 const P = (name: PartParamName, id: number, min: number, max: number, def: number, o: Partial<PartParamDef> = {}): PartParamDef =>
   ({ name, id, min, max, def, ...o });
@@ -108,8 +108,10 @@ export const PART_PARAMS: PartParamDef[] = [
   P('glideMode', 37, 0, 1, 0, { discrete: true }),
   P('partKind', 38, 0, 2, 0, { discrete: true }),
   P('baseNote', 39, 0, 127, 60, { discrete: true }),
+  // ---- v3.1 (appended): own part length in steps (polymeter), 0 = follow the pattern
+  P('partLength', 40, 0, 128, 0, { discrete: true }),
 ];
-export const PART_PARAM_COUNT = 40;
+export const PART_PARAM_COUNT = 41;
 export const PART_PARAM_BY_NAME: Record<string, PartParamDef> = Object.fromEntries(PART_PARAMS.map((p) => [p.name, p]));
 export const MOTION_PARAMS = PART_PARAMS.filter((p) => p.motion);
 export const TABLE_PART_PARAMS = PART_PARAMS.filter((p) => p.table) as (PartParamDef & { table: TableKey })[];
@@ -156,6 +158,8 @@ export const GLOBAL_PARAMS: GlobalParamDef[] = [
   G('tubeOn', 27, 0, 1, 0, false, { discrete: true }),
   G('tubeGain', 28, 0, 1, 0.3, false),
   G('fxSlotCount', 29, 1, FX_SLOTS_MAX, FX_SLOTS_DEFAULT, true, { discrete: true }),
+  // ---- v3.1 (appended, performance): FILL condition switch
+  G('fill', 30, 0, 1, 0, false, { discrete: true }),
 ];
 export const GLOBAL_BY_NAME: Record<string, GlobalParamDef> = Object.fromEntries(GLOBAL_PARAMS.map((g) => [g.name, g]));
 
@@ -202,3 +206,12 @@ export const ARP_SCALES: [string, number[]][] = [
 ];
 export const ARP_SCALE_NAMES = ARP_SCALES.map(([n]) => n);
 export const arpScaleMask = (name: string) => (ARP_SCALES.find(([n]) => n === name)?.[1] ?? ARP_SCALES[0][1]).reduce((m, i) => m | (1 << i), 0);
+
+/** v3.1 step conditions (pe_set_step flags bits 8..11), index = engine value. */
+export const STEP_CONDITIONS = ['', '1:2', '2:2', '1:3', '2:3', '3:3', '1:4', '2:4', '3:4', '4:4', '1ST', '!1ST', 'FILL', '!FILL'] as const;
+/** Packs chance (1..100 %), condition index and micro timing (-8..7 sixteenths) into pe_set_step's `on`. */
+export function packStepFlags(chance = 100, cond = 0, micro = 0): number {
+  const c = Math.min(100, Math.max(1, Math.round(chance)));
+  const m = Math.min(7, Math.max(-8, Math.round(micro)));
+  return (c >= 100 ? 1 : c + 1) | ((cond & 0xf) << 8) | ((m & 0xf) << 12);
+}

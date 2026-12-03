@@ -221,7 +221,8 @@ static void testTables() {
     if (std::strcmp(oscName(t), "Analog Shape") == 0) g_firstV3 = t;
   CHECK(g_firstV3 == 90, "v3 oscillators appended at 90 (got %d)", g_firstV3);
   CHECK(std::strcmp(oscName(89), "Pluck Bell") == 0, "v2.1 entries unchanged");
-  CHECK(oscCount() == 109, "osc count %d", oscCount());
+  CHECK(oscCount() == 115, "osc count %d (v3: 109, v3.1: +6)", oscCount());
+  CHECK(std::strcmp(oscName(108), "Audio In Comb") == 0 && std::strcmp(oscName(109), "Zaag Bass") == 0, "v3.1 appended at 109");
   CHECK(filterCount() == 22 && std::strcmp(filterName(21), "BPF Plus") == 0, "filter table");
   CHECK(mfxCount() == 38 && std::strcmp(mfxName(28), "Short Delay") == 0 && std::strcmp(mfxName(27), "Granular Cloud") == 0,
         "mfx table");

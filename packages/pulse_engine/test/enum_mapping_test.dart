@@ -44,8 +44,8 @@ void main() {
       expect(EditUnit.values.map((u) => u.value), List.generate(7, (i) => i));
     });
 
-    test('part params: ids 0..39, motion flags as in the header', () {
-      expect(PartParam.values.map((p) => p.value), List.generate(40, (i) => i));
+    test('part params: ids 0..40, motion flags as in the header', () {
+      expect(PartParam.values.map((p) => p.value), List.generate(41, (i) => i));
       expect(PartParam.values.length, PartParam.count);
       expect(PartParam.motionParams.map((p) => p.name).toSet(), {
         'level', 'pan', 'pitch', 'oscEdit', 'filterType', 'cutoff',
@@ -75,8 +75,8 @@ void main() {
       expect(PartParam.partKind.value, 38);
     });
 
-    test('global params: ids 0..29, scopes', () {
-      expect(GlobalParam.values.map((g) => g.value), List.generate(30, (i) => i));
+    test('global params: ids 0..30, scopes', () {
+      expect(GlobalParam.values.map((g) => g.value), List.generate(31, (i) => i));
       expect(GlobalParam.values.length, GlobalParam.count);
       expect(
         GlobalParam.values.where((g) => g.isPatternScoped).map((g) => g.value),
@@ -99,7 +99,7 @@ void main() {
       expect(GlobalParam.fxSlotCount.value, 29);
       expect(GlobalParam.fxSlotCount.isPatternScoped, isTrue);
       expect(GlobalParam.fxSlotCount.defaultValue, PeConst.fxSlots);
-      expect(GlobalParam.count, 30);
+      expect(GlobalParam.count, 31);
       expect(PartParam.fxSelect.max, 7);
       expect(FxChain.abc.inputs, (0, 1));
       expect(FxChain.a2b.inputs, (0, -1));

@@ -407,6 +407,17 @@ class _AudioExportSheetState extends State<_AudioExportSheet> {
                 icon: const Icon(Icons.file_download_rounded),
                 label: const Text('Render & download WAV'),
               ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('export-midi'),
+                onPressed: () async {
+                  ex.resetStatus();
+                  final path = await ex.exportPatternMidi(pattern, loops: _loops);
+                  if (path != null) gb.session.message.value = 'Saved $path';
+                },
+                icon: const Icon(Icons.piano_rounded),
+                label: const Text('Download MIDI file (.mid)'),
+              ),
             ],
           ],
         ),

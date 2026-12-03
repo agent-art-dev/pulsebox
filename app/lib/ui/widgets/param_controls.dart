@@ -109,7 +109,7 @@ class PartParamKnob extends StatelessWidget {
     final ui = UiScope.of(context);
     final ed = gb.partEditor;
     final tables = gb.session.tables;
-    return PartSoundSelect<(int, double, bool, bool)>(
+    return PartSoundSelect<(int, double, bool, bool, (int, int)?)>(
       withMotion: param.motion,
       debugLabel: 'knob:${param.name}',
       select: (part, i) => (
@@ -119,14 +119,24 @@ class PartParamKnob extends StatelessWidget {
         param.motion &&
             slicesOf(gb).partMotion(i).value.containsKey(param) &&
             part.motionSeqMode != MotionSeqMode.off,
+        // MOD SPEED reads differently per MOD type / sync
+        param == PartParam.modSpeed
+            ? (part.modType, part[PartParam.modSync].round())
+            : null,
       ),
       builder: (context, s) {
-        final (partIndex, value, isDrum, hasLane) = s;
+        final (partIndex, value, isDrum, hasLane, mod) = s;
         final label =
             labelOverride ?? ParamFormat.partParamName(param, isDrum: isDrum);
         final u = unit;
         String fmt(double v) => u != null
             ? ParamFormat.editUnit(u, v, chords: tables.chordNames)
+            : mod != null
+            ? ParamFormat.modSpeed(
+                v,
+                typeName: tables.nameOf(PeTable.mod, mod.$1),
+                sync: mod.$2,
+              )
             : ParamFormat.partParam(param, v, isDrum: isDrum, tables: tables);
         final color = Pc.part(partIndex);
         Widget knob(double? live, bool rec) => Knob(

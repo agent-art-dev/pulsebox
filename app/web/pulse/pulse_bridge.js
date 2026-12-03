@@ -37,7 +37,7 @@
 
   var NUM_PARTS = 16;
   var NUM_PART_SLOTS = 18;
-  var NUM_PART_PARAMS = 40;
+  var NUM_PART_PARAMS = 41;  // PE_P_COUNT (v3.1: + PART_LENGTH)
   var FX_SLOTS = 3;          // readout words 29..40 (liveFx compat)
   var FX_SLOTS_MAX = 8;      // PE_FX_SLOTS_MAX (dynamic FX slots)
   var WATCH_FX_BASE = 32;    // PE_WATCH_FX_BASE: watch part 32+slot, param 0..4 liveFx, 5 running

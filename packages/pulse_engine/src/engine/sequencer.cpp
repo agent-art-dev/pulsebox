@@ -33,6 +33,7 @@ void Sequencer::updateTempo() noexcept {
       deferLeft_[p] *= ratio;
       rollNext_[p] *= ratio;
       rollInterval_[p] *= ratio;
+      earlyLeft_[p] *= ratio;
     }
   }
 }
@@ -78,11 +79,15 @@ void Sequencer::play() noexcept {
   scheduledOffset_ = onsetOffset(next_);
   toNextStep_ = scheduledOffset_ > 0.0 ? scheduledOffset_ * samplesPerStep_ : 0.0;
   curStepLen_ = samplesPerStep_;
+  onsets_ = 0;
+  rng_ = 0x9e3779b9u;
   for (int p = 0; p < kNumParts; ++p) {
     gateOpen_[p] = longGate_[p] = timerOn_[p] = false;
     heldCount_[p] = 0;
     deferOn_[p] = false;
     rollLeft_[p] = 0;
+    earlyOn_[p] = skipNext_[p] = false;
+    partStep_[p] = -1;
   }
 }
 
@@ -100,6 +105,7 @@ void Sequencer::stop(Part* parts) noexcept {
     gateOpen_[p] = longGate_[p] = timerOn_[p] = false;
     deferOn_[p] = false;
     rollLeft_[p] = 0;
+    earlyOn_[p] = skipNext_[p] = false;
   }
   playing_ = false;
   paused_ = false;
@@ -113,6 +119,7 @@ void Sequencer::pause(Part* parts) noexcept {
     gateOpen_[p] = longGate_[p] = timerOn_[p] = false;
     deferOn_[p] = false;
     rollLeft_[p] = 0;
+    earlyOn_[p] = skipNext_[p] = false;
   }
   playing_ = false;
   paused_ = true;
@@ -134,6 +141,7 @@ int Sequencer::framesUntilNextEvent(int maxFrames) const noexcept {
     if (gateOpen_[p] && timerOn_[p] && gateLeft_[p] < nearest) nearest = gateLeft_[p];
     if (deferOn_[p] && deferLeft_[p] < nearest) nearest = deferLeft_[p];
     if (rollLeft_[p] > 0 && rollNext_[p] < nearest) nearest = rollNext_[p];
+    if (earlyOn_[p] && earlyLeft_[p] < nearest) nearest = earlyLeft_[p];
   }
   if (nearest <= 0.0) return 0;
   const double frames = std::ceil(nearest);
@@ -148,6 +156,7 @@ void Sequencer::advance(int frames) noexcept {
     if (gateOpen_[p] && timerOn_[p]) gateLeft_[p] -= f;
     if (deferOn_[p]) deferLeft_[p] -= f;
     if (rollLeft_[p] > 0) rollNext_[p] -= f;
+    if (earlyOn_[p]) earlyLeft_[p] -= f;
   }
 }
 
@@ -252,6 +261,38 @@ void Sequencer::chokeOthers(int p, Part* parts) noexcept {
   }
 }
 
+int Sequencer::mapStep(int p, int k, int64_t idx, int loops, int* cycle) const noexcept {
+  const int len = static_cast<int>(pattern_->part[p][PE_P_PART_LENGTH]);
+  if (len <= 0 || jumping()) {
+    *cycle = loops;
+    return k;
+  }
+  *cycle = static_cast<int>(idx / len);
+  return static_cast<int>(idx % len);
+}
+
+bool Sequencer::stepPasses(const StepData& s, int cycle) noexcept {
+  switch (s.cond) {
+    case 0: break;
+    case 10: if (cycle != 0) return false; break;            // 1ST
+    case 11: if (cycle == 0) return false; break;            // !1ST
+    case 12: if (!fill_) return false; break;                // FILL
+    case 13: if (fill_) return false; break;                 // !FILL
+    default: {                                               // A:B
+      static constexpr int kA[10] = {0, 1, 2, 1, 2, 3, 1, 2, 3, 4};
+      static constexpr int kB[10] = {1, 2, 2, 3, 3, 3, 4, 4, 4, 4};
+      const int c = s.cond < 10 ? s.cond : 0;
+      if (c > 0 && (cycle % kB[c]) != kA[c] - 1) return false;
+      break;
+    }
+  }
+  if (s.chance < 100) {
+    rng_ = rng_ * 1664525u + 1013904223u;
+    if ((rng_ >> 8) % 100u >= s.chance) return false;
+  }
+  return true;
+}
+
 void Sequencer::processOnset(Part* parts, TriggerLog& log) noexcept {
   if (!playing_ || toNextStep_ > 0.0) return;
   const int k = dueStep();
@@ -259,16 +300,28 @@ void Sequencer::processOnset(Part* parts, TriggerLog& log) noexcept {
   const bool newLoop = !jump && current_ >= 0 && k <= current_;
   const bool loopStart = !jump && (current_ < 0 || newLoop || forceLoopStart_);
   if (newLoop) ++loopCount_;
+  if (current_ < 0 || forceLoopStart_) onsets_ = 0;  // polymeter parts restart with the pattern
   forceLoopStart_ = false;
   current_ = k;
+  const int64_t idx = onsets_++;
   if (loopStart && sink_) sink_->emit(PE_OUT_LOOP_START, 0, 0, 0.0f, k, loopCount_ & 0x7fff);
 
-  // Pending deferred triggers of the previous step fire first.
+  // Pending deferred / early triggers of the previous step fire first.
   for (int p = 0; p < kNumParts; ++p) {
     if (deferOn_[p]) {
       deferOn_[p] = false;
-      firePart(p, deferStep_[p], parts, log);
+      firePart(p, deferStep_[p], parts, log, deferCycle_[p]);
     }
+    if (earlyOn_[p]) {  // not yet due (e.g. tempo jump): fire with the onset
+      earlyOn_[p] = false;
+      skipNext_[p] = true;
+      firePart(p, earlyStep_[p], parts, log, earlyCycle_[p]);
+    }
+  }
+  int kp[kNumParts], cyc[kNumParts];
+  for (int p = 0; p < kNumParts; ++p) {
+    kp[p] = mapStep(p, k, idx, loopCount_, &cyc[p]);
+    partStep_[p] = kp[p];
   }
 
   // Schedule the next onset: one nominal step, minus the offset this step
@@ -295,14 +348,39 @@ void Sequencer::processOnset(Part* parts, TriggerLog& log) noexcept {
   bool now[kNumParts];
   for (int p = 0; p < kNumParts; ++p) {
     now[p] = true;
-    if (!swingSplit) continue;
-    const double off = parts[p].param(PE_P_SWING_SW) >= 0.5f ? swungOff : unswOff;
-    const double delay = (off - thisOffset) * samplesPerStep_;
+    if (skipNext_[p]) {  // fired early (negative micro timing)
+      skipNext_[p] = false;
+      now[p] = false;
+      continue;
+    }
+    double delay = 0.0;
+    if (swingSplit) {
+      const double off = parts[p].param(PE_P_SWING_SW) >= 0.5f ? swungOff : unswOff;
+      delay = (off - thisOffset) * samplesPerStep_;
+    }
+    const StepData& st = pattern_->steps[p][kp[p]];
+    if (st.on && st.micro > 0) delay = std::max(delay, 0.0) + st.micro * (1.0 / 16.0) * samplesPerStep_;
     if (delay > 0.0) {
       now[p] = false;
       deferOn_[p] = true;
       deferLeft_[p] = delay;
-      deferStep_[p] = k;
+      deferStep_[p] = kp[p];
+      deferCycle_[p] = cyc[p];
+    }
+  }
+  // Steps of the next onset with negative micro timing fire early.
+  {
+    const bool nextWraps = !jumping() && next_ <= k;
+    const int loops = loopCount_ + (nextWraps ? 1 : 0);
+    for (int p = 0; p < kNumParts; ++p) {
+      int nc;
+      const int nk = mapStep(p, next_, onsets_, loops, &nc);
+      const StepData& ns = pattern_->steps[p][nk];
+      if (!ns.on || ns.micro >= 0 || parts[p].muted()) continue;
+      earlyOn_[p] = true;
+      earlyLeft_[p] = std::max(0.0, toNextStep_ + ns.micro * (1.0 / 16.0) * samplesPerStep_);
+      earlyStep_[p] = nk;
+      earlyCycle_[p] = nc;
     }
   }
   // Choke pre-scan: per group only the highest part index firing now sounds.
@@ -310,21 +388,21 @@ void Sequencer::processOnset(Part* parts, TriggerLog& log) noexcept {
   for (int& w : winner) w = -1;
   for (int p = 0; p < kNumParts; ++p) {
     const int g = parts[p].chokeGroup();
-    if (g > 0 && now[p] && pattern_->steps[p][k].on && !parts[p].muted()) winner[g] = p;
+    if (g > 0 && now[p] && pattern_->steps[p][kp[p]].on && !parts[p].muted()) winner[g] = p;
   }
   for (int p = 0; p < kNumParts; ++p) {
     if (!now[p]) continue;
     const int g = parts[p].chokeGroup();
-    if (g > 0 && winner[g] >= 0 && winner[g] != p && pattern_->steps[p][k].on) {
+    if (g > 0 && winner[g] >= 0 && winner[g] != p && pattern_->steps[p][kp[p]].on) {
       // Suppressed by a higher part of its group: behaves like an empty step.
-      firePart(p, -1 - k, parts, log);
+      firePart(p, -1 - kp[p], parts, log, cyc[p]);
       continue;
     }
-    firePart(p, k, parts, log);
+    firePart(p, kp[p], parts, log, cyc[p]);
   }
 }
 
-void Sequencer::firePart(int p, int kIn, Part* parts, TriggerLog& log) noexcept {
+void Sequencer::firePart(int p, int kIn, Part* parts, TriggerLog& log, int cycle) noexcept {
   const bool suppressed = kIn < 0;
   const int k = suppressed ? -1 - kIn : kIn;
   const StepData& s = pattern_->steps[p][k];
@@ -352,7 +430,7 @@ void Sequencer::firePart(int p, int kIn, Part* parts, TriggerLog& log) noexcept 
   }
 
   const double minGate = kMinGateSeconds * sampleRate_;
-  if (s.on && !part.muted() && !suppressed) {
+  if (s.on && !part.muted() && !suppressed && stepPasses(s, cycle)) {
     int8_t notes[kNotesPerStep];
     int count = 0;
     for (int i = 0; i < kNotesPerStep; ++i) {
@@ -451,7 +529,12 @@ void Sequencer::processSubEvents(Part* parts, TriggerLog& log) noexcept {
   for (int p = 0; p < kNumParts; ++p) {
     if (deferOn_[p] && deferLeft_[p] <= 0.0) {
       deferOn_[p] = false;
-      firePart(p, deferStep_[p], parts, log);
+      firePart(p, deferStep_[p], parts, log, deferCycle_[p]);
+    }
+    if (earlyOn_[p] && earlyLeft_[p] <= 0.0) {
+      earlyOn_[p] = false;
+      skipNext_[p] = true;
+      firePart(p, earlyStep_[p], parts, log, earlyCycle_[p]);
     }
     if (rollLeft_[p] > 0 && rollNext_[p] <= 0.0) {
       Part& part = parts[p];

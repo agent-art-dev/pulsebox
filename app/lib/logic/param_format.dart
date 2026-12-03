@@ -52,6 +52,30 @@ abstract final class ParamFormat {
   /// 0..1 -> 0.05..20 Hz (exp), free-running mod types.
   static double modSpeedHz(double v) => 0.05 * math.pow(400, v).toDouble();
 
+  /// MOD SPEED as the engine plays it for MOD type [typeName] and MOD SYNC
+  /// [sync] (-1 table default, 0 free, 1 tempo): free rates in Hz (v3
+  /// generic types and explicit sync use the classic 0.05..100 Hz curve),
+  /// synced rates as note / bar lengths.
+  static String modSpeed(double v, {required String typeName, required int sync}) {
+    final n = typeName.toLowerCase();
+    const generic = <String>{'saw', 'square', 'triangle', 's&h', 'envelope'};
+    final classic = generic.contains(n) || sync >= 0;
+    final synced = sync < 0 ? n.startsWith('sync') : sync == 1;
+    final x = v.clamp(0.0, 1.0);
+    if (synced) {
+      final beats = classic
+          ? 32.0 / (1 << (x * 9).round())
+          : 4.0 / (1 << (x * 7).round()) * 4.0;
+      if (beats >= 4) {
+        final bars = beats / 4;
+        return '${bars == bars.roundToDouble() ? bars.round() : bars} bar${bars == 1 ? '' : 's'}';
+      }
+      return '1/${(4 / beats).round()}';
+    }
+    final h = 0.05 * math.pow(classic ? 2000 : 400, x).toDouble();
+    return hz(h);
+  }
+
   /// Drums: 0..1 scales the natural decay 0.25x..4x (0.5 = natural).
   static double drumDecayFactor(double v) => 0.25 * math.pow(16, v).toDouble();
 
@@ -97,6 +121,7 @@ abstract final class ParamFormat {
     PartParam.glideMode => 'GLIDE MODE',
     PartParam.partKind => 'KIND',
     PartParam.baseNote => 'BASE NOTE',
+    PartParam.partLength => 'PART LENGTH',
   };
 
   /// Value of an OSC EDIT / FX parameter (0..1) in its [unit]; [chords]
@@ -182,6 +207,7 @@ abstract final class ParamFormat {
       PartParam.glideMode => v >= 0.5 ? 'Tempo' : 'Time',
       PartParam.partKind => PartKind.fromValue(v.round()).label,
       PartParam.baseNote => noteName(v.round()),
+      PartParam.partLength => v.round() <= 0 ? 'PATTERN' : '${v.round()} steps',
     };
   }
 
@@ -216,6 +242,7 @@ abstract final class ParamFormat {
     GlobalParam.tubeOn => 'TUBE',
     GlobalParam.tubeGain => 'TUBE DRIVE',
     GlobalParam.fxSlotCount => 'FX SLOTS',
+    GlobalParam.fill => 'FILL',
   };
 
   static String globalParam(GlobalParam g, double v, {EngineTables? tables}) {
@@ -231,6 +258,7 @@ abstract final class ParamFormat {
       GlobalParam.arpType => table(PeTable.arp),
       GlobalParam.mfxOn ||
       GlobalParam.audioInThru ||
+      GlobalParam.fill ||
       GlobalParam.arpOn => v >= 0.5 ? 'ON' : 'OFF',
       GlobalParam.inputGain => '${(v * 100).round()}%',
       GlobalParam.lastStep => '${v.round()}',

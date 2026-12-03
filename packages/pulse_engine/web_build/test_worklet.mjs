@@ -5,7 +5,7 @@
 //
 //  1. Processor: silence before init, init/ready, commands (play, set_step
 //     with chords, note_on, motion with NaN, stop), v2 state messages (~60 Hz,
-//     16 part levels, liveParams 18*40, liveGlobals), non-silent output,
+//     16 part levels, liveParams 18*41, liveGlobals), non-silent output,
 //     input path (process() inputs -> pe_render input), loadSample and
 //     capture (ordered with the commands), robustness (garbage commands,
 //     mono/odd-sized outputs, wasm memory growth, bad module, traps).
@@ -90,7 +90,7 @@ function run(proc, n, outputs = makeOutputs(), inputs = []) {
   const s0 = states[states.length - 1];
   check(s0.playing === false && s0.step === -1, 'state: stopped');
   check(Array.isArray(s0.partLevels) && s0.partLevels.length === 16, 'state: partLevels[16]');
-  check(Array.isArray(s0.liveParams) && s0.liveParams.length === 720, 'state: liveParams[18*40]');
+  check(Array.isArray(s0.liveParams) && s0.liveParams.length === 738, 'state: liveParams[18*41]');
   check(Number.isNaN(s0.liveParams[0]) && Math.abs(s0.liveParams[P.LEVEL] - 0.85) < 1e-6, 'liveParams: NaN for non-motion, value for motion');
   check(s0.liveGlobals && s0.liveGlobals.mfxX === 0.5 && s0.liveGlobals.mfxOn === 0, 'state: liveGlobals');
   check(s0.loopCount === 0 && s0.pending === 0 && s0.captureState === 0 && s0.inputLevel === 0, 'state: v2 fields');
@@ -116,7 +116,7 @@ function run(proc, n, outputs = makeOutputs(), inputs = []) {
   run(proc, 60);
   check(received.some((m) => m.type === 'state' && m.partLevels[8] > 0.01), 'note_on: synth part 9 level > 0');
   const lastS = received.filter((m) => m.type === 'state').pop();
-  check(lastS.liveParams[9 * 40 + P.CUTOFF] === 0.25, `motion via cmds (NaN accepted): ${lastS.liveParams[9 * 40 + P.CUTOFF]}`);
+  check(lastS.liveParams[9 * 41 + P.CUTOFF] === 0.25, `motion via cmds (NaN accepted): ${lastS.liveParams[9 * 41 + P.CUTOFF]}`);
 
   // Garbage: unknown command, malformed entries, NaN, out-of-range part.
   main.postMessage({
@@ -271,7 +271,7 @@ function run(proc, n, outputs = makeOutputs(), inputs = []) {
   check(evs.some((e) => e[2] === 4), 'loop-start event');
   check(evMsgs.every((m) => typeof m.frame0 === 'number' && typeof m.time0 === 'number'), 'events carry frame0/time0');
   let st = received.filter((m) => m.type === 'state').pop();
-  check(st && st.transport === 1 && st.tick >= 0 && st.liveFx.length === 12 && st.liveParams.length === 720,
+  check(st && st.transport === 1 && st.tick >= 0 && st.liveFx.length === 12 && st.liveParams.length === 738,
     'v3 state fields');
   check(st && Math.abs(st.liveFx[1 * 4 + 2] - 0.3) < 1e-6 && Math.abs(st.liveFx[2 * 4 + 1] - 0.7) < 1e-6,
     `liveFx p2 slot1 / motion p1 slot2 (${st && st.liveFx})`);
@@ -426,7 +426,7 @@ await (async () => {
   for (const m of ['requestAccess', 'poll', 'send']) check(typeof pb.midi[m] === 'function', `pulsebox.midi.${m}()`);
   check(pb.isRunning === false && pb.sampleRate === 0 && pb.lastError === null && pb.tables === null, 'initial members');
   check(pb.state.playing === false && pb.state.step === -1 && pb.state.partLevels.length === 16 &&
-    pb.state.liveParams.length === 720, 'initial state (v3 shape)');
+    pb.state.liveParams.length === 738, 'initial state (v3 shape)');
 
   // Commands before init are buffered; playing updates locally right away.
   pb.cmd('pe_set_step', 0, 0, 1, 60, -1, -1, -1, 1.0, 0.5);
@@ -462,7 +462,7 @@ await (async () => {
   run(proc, 188);
   check(pb.state.playing === true && pb.state.step >= 0, `bridge state from worklet (step ${pb.state.step})`);
   check(pb.state.partLevels.length === 16 && pb.state.partLevels[0] > 0, 'partLevels[16] from worklet');
-  check(pb.state.liveParams.length === 720 && pb.state.liveGlobals.mfxY === 0.5, 'liveParams / liveGlobals from worklet');
+  check(pb.state.liveParams.length === 738 && pb.state.liveGlobals.mfxY === 0.5, 'liveParams / liveGlobals from worklet');
 
   // 10-argument command + NaN.
   pb.cmd('pe_set_step', 10, 4, 1, 57, 60, 64, 67, 0.7, 1.0);

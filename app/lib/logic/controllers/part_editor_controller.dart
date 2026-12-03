@@ -143,6 +143,7 @@ class PartEditorController extends SessionController {
       undoLabel: 'Select ${table.name}',
     );
     session.commands.setPartParam(p, param, i.toDouble());
+    if (param == PartParam.modType && i != 0) _ensureModAudible(p);
   }
 
   /// Selects oscillator [index]; the WAVE is clamped to the new model's
@@ -181,12 +182,41 @@ class PartEditorController extends SessionController {
       setParam(PartParam.chokeGroup, group.toDouble(), part: part);
   void setFxSelect(int slot, {int? part}) =>
       setParam(PartParam.fxSelect, slot.toDouble(), part: part);
-  void setModDest(ModDest d, {int? part}) =>
-      setParam(PartParam.modDest, d.value.toDouble(), part: part);
+  void setModDest(ModDest d, {int? part}) {
+    setParam(PartParam.modDest, d.value.toDouble(), part: part);
+    _ensureModAudible(part);
+  }
 
   /// -1 table default, 0 free, 1 tempo sync.
-  void setModSync(int sync, {int? part}) =>
-      setParam(PartParam.modSync, sync.toDouble(), part: part);
+  void setModSync(int sync, {int? part}) {
+    setParam(PartParam.modSync, sync.toDouble(), part: part);
+    _ensureModAudible(part);
+  }
+
+  /// Whether the MOD of [part] currently does something (type not "Off" and
+  /// depth not 0).
+  bool modActive({int? part}) {
+    final x = session.pattern.parts[part ?? partIndex];
+    return x.modType != 0 && x[PartParam.modDepth].abs() >= 0.01;
+  }
+
+  /// Index of the generic "Triangle" LFO (v3), used when MOD is switched on
+  /// from a destination or sync change.
+  int get _defaultModType {
+    final i = tables.tryResolve(PeTable.mod, 'Triangle');
+    return i ?? 1;
+  }
+
+  /// Choosing a destination, sync or type while MOD would stay silent (type
+  /// "Off" or depth 0) switches it on: generic Triangle LFO, depth 50 %.
+  void _ensureModAudible(int? part) {
+    final p = part ?? partIndex;
+    final x = session.pattern.parts[p];
+    if (x.modType == 0) setTable(PartParam.modType, _defaultModType, part: p);
+    if (session.pattern.parts[p][PartParam.modDepth].abs() < 0.01) {
+      setParam(PartParam.modDepth, 0.5, part: p);
+    }
+  }
   void setFineTune(double cents, {int? part}) =>
       setParam(PartParam.fineTune, cents, part: part);
   void setOutBus(OutBus bus, {int? part}) =>

@@ -83,7 +83,19 @@ class Sequencer {
   void setJumpMask(const Mask128& mask) noexcept { jumpMask_ = mask; }
   bool jumping() const noexcept { return (jumpMask_ & pattern_->played).any(); }
   /// The next onset starts a new loop at the first step (after a pattern commit).
-  void forceLoopStart() noexcept { forceLoopStart_ = true; }
+  void forceLoopStart() noexcept {
+    forceLoopStart_ = true;
+    for (int p = 0; p < kNumParts; ++p) earlyOn_[p] = skipNext_[p] = false;
+  }
+  /// PE_G_FILL (step conditions FILL / !FILL).
+  void setFill(bool on) noexcept { fill_ = on; }
+  /// Step part p plays / last played (polymeter parts: their own position),
+  /// for motion lanes. Equals currentStep() for parts that follow the pattern.
+  int partStep(int p) const noexcept {
+    const int c = currentStep();
+    if (c < 0) return 0;
+    return (p >= 0 && p < kNumParts && partStep_[p] >= 0) ? partStep_[p] : c;
+  }
 
   /// Frames until the next due event, clamped to maxFrames; 0 = due now.
   int framesUntilNextEvent(int maxFrames) const noexcept;
@@ -115,7 +127,11 @@ class Sequencer {
   float accentLevel(int group) const noexcept { return accentLive_[group == 2 ? 1 : 0]; }
 
  private:
-  void firePart(int p, int k, Part* parts, TriggerLog& log) noexcept;
+  void firePart(int p, int k, Part* parts, TriggerLog& log, int cycle) noexcept;
+  /// Step of part p at onset number `idx` of global step k (polymeter
+  /// mapping); `cycle` = loop count the step conditions use.
+  int mapStep(int p, int k, int64_t idx, int loops, int* cycle) const noexcept;
+  bool stepPasses(const StepData& s, int cycle) noexcept;
   void releaseHeld(int p, Part* parts) noexcept;
   int nextStepAfter(int k) const noexcept;
   int firstStep() const noexcept;
@@ -144,6 +160,9 @@ class Sequencer {
   double scheduledOffset_ = 0.0;   // offset (steps) already applied to the next onset
   double curStepLen_ = 6000.0;     // samples from the current onset to the next one
   float accentLive_[2] = {0.0f, 0.0f};
+  int64_t onsets_ = 0;            // onsets since PLAY / pattern change (polymeter clock)
+  uint32_t rng_ = 0x9e3779b9u;    // step chance (deterministic per PLAY)
+  bool fill_ = false;
 
   // per part
   bool gateOpen_[kNumParts] = {};
@@ -166,6 +185,14 @@ class Sequencer {
   int rollStep_[kNumParts] = {};
   int8_t rollNotes_[kNumParts][kNotesPerStep] = {};
   int rollCount_[kNumParts] = {};
+  int deferCycle_[kNumParts] = {};
+  int partStep_[kNumParts] = {};
+  // micro timing < 0: the step fires before its onset
+  bool earlyOn_[kNumParts] = {};
+  bool skipNext_[kNumParts] = {};
+  double earlyLeft_[kNumParts] = {};
+  int earlyStep_[kNumParts] = {};
+  int earlyCycle_[kNumParts] = {};
 };
 
 }  // namespace pulse

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pulse_engine/pulse_engine.dart';
 
 import '../../data/models/models.dart';
+import '../groovebox_session.dart' show TickInfo;
 import '../song_arranger.dart';
 import 'session_controller.dart';
 
@@ -44,6 +45,7 @@ class SongController extends SessionController {
     session.readouts.playing.addListener(_onTransport);
     session.transpose.addListener(transposeChanged);
     position.addListener(_publishPosition);
+    session.addTickListener(_arrangeTick);
   }
 
   void _publishPosition() => session.slices.songPosition.value = position.value;
@@ -68,6 +70,109 @@ class SongController extends SessionController {
 
   final List<SongEvent> _recorded = <SongEvent>[];
   (int, int)? _recStart;
+
+  // ---- arrangement recording (live pattern chain) ----
+  //
+  // While armed, every pattern loop the transport plays is appended to the
+  // selected song: switch patterns live (pattern list, pattern set pads,
+  // next / previous) and the song writes itself. Consecutive loops of the
+  // same pattern become one block. One undo step per take.
+
+  /// True while the arrangement recorder is armed.
+  final ValueNotifier<bool> arranging = ValueNotifier<bool>(false);
+
+  /// Loops written in the running arrangement take.
+  final ValueNotifier<int> arrangedLoops = ValueNotifier<int>(0);
+
+  int _arrSong = -1;
+  int _arrPattern = -1;
+  int _arrLoops = -1;
+  int _arrStep = -1;
+  int _arrLength = 16;
+  bool _arrCheckpoint = false;
+
+  /// Arms the arrangement recorder for the selected song. [replace] clears
+  /// the song first; otherwise loops are appended. Starts the transport
+  /// when stopped (from the current pattern).
+  void startArrange({bool replace = false}) {
+    if (arranging.value) return;
+    if (playing.value) stop();
+    _arrSong = songIndex;
+    _arrCheckpoint = false;
+    arrangedLoops.value = 0;
+    if (replace && !song.isEmpty) {
+      _edit((s) => s.cleared(), 'Record arrangement');
+      _arrCheckpoint = true;
+    }
+    _arrPattern = -1;
+    _arrLoops = -1;
+    arranging.value = true;
+    if (!session.isPlaying) session.play();
+    notifyListeners();
+  }
+
+  /// Stops the recorder; the loop playing now is kept when at least half
+  /// of it has played. Returns the number of loops written.
+  int stopArrange() {
+    if (!arranging.value) return 0;
+    if (_arrPattern >= 0 && _arrStep >= 0 && _arrStep + 1 >= _arrLength / 2) {
+      _appendLoop(_arrPattern);
+    }
+    arranging.value = false;
+    _arrPattern = -1;
+    final n = arrangedLoops.value;
+    notifyListeners();
+    return n;
+  }
+
+  void _appendLoop(int pattern) {
+    final i = _arrSong;
+    if (i < 0 || songAt(i).length >= Song.maxPositions) return;
+    if (!_arrCheckpoint) {
+      session.checkpoint('Record arrangement');
+      _arrCheckpoint = true;
+    }
+    session.updateProject(
+      (p) => p.updateSong(i, (s) {
+        final prev = s.positions.isEmpty ? null : s.positions.last;
+        final pos = SongPosition(pattern: pattern);
+        return s.copyWith(positions: <SongPosition>[
+          ...s.positions,
+          pos.copyWith(repeat: prev != null && pos.samePlayback(prev)),
+        ]);
+      }),
+    );
+    arrangedLoops.value++;
+  }
+
+  void _arrangeTick(TickInfo t) {
+    if (!arranging.value) return;
+    if (!t.playing) {
+      // transport stopped: the take ends
+      if (_arrLoops >= 0) stopArrange();
+      return;
+    }
+    final pattern = session.playingPatternIndex.value;
+    if (_arrLoops < 0) {
+      _arrLoops = t.loopCount;
+      _arrPattern = pattern;
+    } else if (t.loopCount > _arrLoops) {
+      // the loop(s) that ended played the previous pattern
+      final n = (t.loopCount - _arrLoops).clamp(1, 4).toInt();
+      for (var k = 0; k < n; k++) {
+        _appendLoop(_arrPattern);
+      }
+      _arrLoops = t.loopCount;
+      _arrPattern = pattern;
+    } else if (pattern != _arrPattern) {
+      // immediate switch inside a loop: the cut loop counts once
+      _appendLoop(_arrPattern);
+      _arrLoops = t.loopCount;
+      _arrPattern = pattern;
+    }
+    _arrStep = t.step;
+    _arrLength = t.lengthSteps <= 0 ? 16 : t.lengthSteps;
+  }
 
   @override
   List<Listenable> get dependencies => <Listenable>[
@@ -713,6 +818,9 @@ class SongController extends SessionController {
 
   @override
   void dispose() {
+    session.removeTickListener(_arrangeTick);
+    arranging.dispose();
+    arrangedLoops.dispose();
     session.removeSwitchListener(_onSwitch);
     session.removeEventListener(_onEvent);
     session.readouts.playing.removeListener(_onTransport);

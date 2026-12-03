@@ -12,7 +12,7 @@
 import {
   MAX_STEPS, MAX_BARS, NUM_PARTS, NOTES_PER_STEP, PART_PARAMS, PART_PARAM_BY_NAME, PATTERN_COUNT, SCHEMA_VERSION, SONG_COUNT,
   PATTERN_SET_GROUPS, FX_SLOTS_DEFAULT, FX_SLOTS_MAX, MAX_GATE, PART_KINDS, FX_CHAINS, ARP_SCALE_NAMES,
-  BEAT_NAMES, beatByName, clampPartParam, inParamMap, type BeatName, type PartParamName, type PartParamDef, type PartKindName,
+  BEAT_NAMES, STEP_CONDITIONS, beatByName, clampPartParam, inParamMap, type BeatName, type PartParamName, type PartParamDef, type PartKindName,
 } from './constants.js';
 import { SCALE_NAMES, CHORD_SETS } from './music.js';
 
@@ -61,6 +61,12 @@ export interface Step {
   velocity: number; // 0..1
   gate: number; // steps 0.02..128
   tie: boolean; // = gate >= 1
+  /** v3.1: chance 1..100 % (default 100). */
+  chance?: number;
+  /** v3.1: condition label ('1:2', '1ST', 'FILL', … ; '' / undefined = always). */
+  cond?: string;
+  /** v3.1: micro timing in 1/16 step, -8..7 (late > 0). */
+  micro?: number;
 }
 
 export function normalizeNotes(notes: Iterable<number>): number[] {
@@ -89,11 +95,21 @@ export function withTie(s: Step, tie: boolean): Step {
 export const engineGate = (s: Step) => clampGate(s.gate);
 
 function stepToJson(s: Step): JsonObj {
-  return { n: s.notes, v: round4(s.velocity), g: round4(s.gate) };
+  const o: JsonObj = { n: s.notes, v: round4(s.velocity), g: round4(s.gate) };
+  if (s.chance !== undefined && s.chance < 100) o.p = Math.round(s.chance);
+  if (s.cond) o.c = s.cond;
+  if (s.micro) o.m = Math.round(s.micro);
+  return o;
 }
 function stepFromJson(o: JsonObj): Step {
   const n = Array.isArray(o.n) ? (o.n.map(num).filter((x) => x !== null).map((x) => Math.round(x!)) as number[]) : [];
-  return makeStep(n, readNum(o, 'v', 0.8, 0, 1), readNum(o, 'g', 0.5, MIN_GATE, MAX_GATE), readBool(o, 't', false));
+  const st = makeStep(n, readNum(o, 'v', 0.8, 0, 1), readNum(o, 'g', 0.5, MIN_GATE, MAX_GATE), readBool(o, 't', false));
+  const p = readNum(o, 'p', 100, 1, 100);
+  if (p < 100) st.chance = Math.round(p);
+  if (typeof o.c === 'string' && (STEP_CONDITIONS as readonly string[]).includes(o.c.toUpperCase()) && o.c) st.cond = o.c.toUpperCase();
+  const m = readNum(o, 'm', 0, -8, 7);
+  if (m) st.micro = Math.round(m);
+  return st;
 }
 
 // ---- Part -------------------------------------------------------------------
@@ -102,7 +118,7 @@ export type MotionLane = (number | null)[];
 
 export interface Part {
   name: string;
-  /** 40 values in engine units, index = pe_part_param id (baseNote = lastNote). */
+  /** 41 values (v3.1) in engine units, index = pe_part_param id (baseNote = lastNote). */
   params: number[];
   /** Names (or resolver queries) for oscType/filterType/modType/ifxType. */
   tableNames: Partial<Record<PartParamName, string>>;

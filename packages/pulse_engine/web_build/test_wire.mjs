@@ -390,7 +390,7 @@ for (const sab of [true, false]) {
   // legacy compat: state + onEvents synthesised from wire data
   const legacy = [];
   pb.onEvents = (evs) => legacy.push(...evs);
-  check(pb.state.liveParams.length === 720 && pb.state.partLevels.length === 16, `${tag} legacy state shape`);
+  check(pb.state.liveParams.length === 738 && pb.state.partLevels.length === 16, `${tag} legacy state shape`);
 
   if (sab) {
     // ring wrap + overflow backlog: 12 x heavy blob (~290 KB) without consuming

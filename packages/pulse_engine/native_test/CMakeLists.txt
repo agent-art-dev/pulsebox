@@ -59,7 +59,7 @@ function(pe_test name)
   target_compile_definitions(${name} PRIVATE PE_OUT_DIR="${PE_OUT_DIR}")
 endfunction()
 
-set(PE_TESTS test_spsc test_abi test_sequencer test_voices test_motion test_arp test_samples test_fuzz test_concurrency test_v3 test_wire test_fx_slots)
+set(PE_TESTS test_spsc test_abi test_sequencer test_voices test_motion test_arp test_samples test_fuzz test_concurrency test_v3 test_wire test_fx_slots test_v31)
 foreach(t ${PE_TESTS})
   pe_test(${t})
   add_test(NAME ${t} COMMAND ${t})

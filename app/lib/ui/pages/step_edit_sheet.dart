@@ -199,6 +199,45 @@ class _StepEditorState extends State<StepEditor> {
                     ),
                 ],
               ),
+              // ---- v3.1: when / whether the step plays
+              const SizedBox(height: 4),
+              Text('TRIG', style: PulseText.muted.copyWith(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+              SliderRow(
+                key: const ValueKey<String>('step-chance'),
+                label: 'Chance',
+                value: s.chance.toDouble(),
+                min: 1,
+                max: 100,
+                divisions: 99,
+                format: (v) => '${v.round()} %',
+                onChanged: s.on ? (v) => seq.setChance(_step, v.round()) : (_) {},
+              ),
+              SliderRow(
+                key: const ValueKey<String>('step-micro'),
+                label: 'Micro timing',
+                value: s.micro.toDouble(),
+                min: -8,
+                max: 7,
+                divisions: 15,
+                format: (v) => v == 0
+                    ? 'on grid'
+                    : '${v > 0 ? '+' : '−'}${v.abs().round()}/16 ${v > 0 ? 'late' : 'early'}',
+                onChanged: s.on ? (v) => seq.setMicro(_step, v.round()) : (_) {},
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: <Widget>[
+                  for (final c in StepCondition.values)
+                    ChoiceChip(
+                      key: ValueKey<String>('cond-${c.name}'),
+                      label: Text(c == StepCondition.none ? 'Always' : c.label),
+                      tooltip: _condHelp(c),
+                      selected: s.condition == c,
+                      onSelected: s.on ? (_) => seq.setCondition(_step, c) : null,
+                    ),
+                ],
+              ),
               SwitchListTile(
                 key: const ValueKey<String>('step-tie'),
                 contentPadding: EdgeInsets.zero,
@@ -382,6 +421,15 @@ double sliderToGate(double t) {
   // Snap to whole steps above one step.
   return g >= 1 ? g.roundToDouble() : (g * 100).roundToDouble() / 100;
 }
+
+String _condHelp(StepCondition c) => switch (c) {
+  StepCondition.none => 'Plays every loop',
+  StepCondition.first => 'Only in the first loop after start',
+  StepCondition.notFirst => 'In every loop except the first',
+  StepCondition.fill => 'Only while FILL is on',
+  StepCondition.notFill => 'Rests while FILL is on',
+  _ => 'Plays in loop ${c.label.split(':').first} of every ${c.label.split(':').last}',
+};
 
 double gateToSlider(double gate) {
   const lo = SeqStep.minGate;

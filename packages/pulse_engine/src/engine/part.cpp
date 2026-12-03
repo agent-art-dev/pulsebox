@@ -155,6 +155,15 @@ void Part::updateEnvelopes() noexcept {
   }
 }
 
+int Part::lowpassFilter() noexcept {
+  static const int lp = [] {
+    for (int i = 0; i < dsp::filterCount(); ++i)
+      if (dsp::filterCategory(i) == 1) return i;
+    return 0;
+  }();
+  return lp;
+}
+
 void Part::updateMod() noexcept {
   mod_ = modType(static_cast<int>(eff_[PE_P_MOD_TYPE]));
   modShape_ = mod_.shape;
@@ -306,7 +315,8 @@ void Part::startVoice(int i, int note, float velocity, NoteSource src, float gai
   const float ratio = semitonesToRatio(semis);
   if (envDirty_) updateEnvelopes();
   v.osc.setDrumDecay(decayScale_);
-  v.osc.noteOn(type, freq, ratio, velocity, eff_[PE_P_OSC_EDIT], view, wave, eff_[PE_P_OSC_EDIT2]);
+  v.osc.noteOn(type, freq, ratio, velocity, clampf(eff_[PE_P_OSC_EDIT] + editModNow_, 0.0f, 1.0f), view, wave,
+               clampf(eff_[PE_P_OSC_EDIT2] + edit2ModNow_, 0.0f, 1.0f));
   v.osc.setDrumDecay(decayScale_);
   v.filter.setDrive(eff_[PE_P_DRIVE]);
   v.lastFreq = freq;
@@ -599,7 +609,7 @@ void Part::render(int n, const PartContext& ctx, const MixBus& bus) noexcept {
   }
 
   if (envDirty_) updateEnvelopes();
-  const int filterType = static_cast<int>(eff_[PE_P_FILTER_TYPE]);
+  int filterType = static_cast<int>(eff_[PE_P_FILTER_TYPE]);
 
   // ---- part-level modulation (once per control block)
   float depth = eff_[PE_P_MOD_DEPTH];
@@ -651,6 +661,13 @@ void Part::render(int n, const PartContext& ctx, const MixBus& bus) noexcept {
     panMod_ = panMod;
     updateMix();
   }
+  // Cutoff modulation on a part without filter (drum kit default "Off"):
+  // the part plays through a 12 dB low-pass instead, so the modulation is
+  // audible. With the cutoff fully open the low-pass is transparent.
+  if ((cutMod != 0.0f || egCut != 0.0f) && dsp::filterCategory(filterType) == 0) filterType = lowpassFilter();
+  // Kept for note-ons: one-shot models (drums) read the edit only when hit.
+  editModNow_ = modEdit1 ? editMod : 0.0f;
+  edit2ModNow_ = modEdit2 ? edit2Mod : 0.0f;
 
   // Glide coefficient for this block (time constant = glide time / 5).
   float glideK = 1.0f;

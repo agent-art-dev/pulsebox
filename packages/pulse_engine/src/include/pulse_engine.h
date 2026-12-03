@@ -197,7 +197,11 @@ typedef enum {
   PE_P_PART_KIND = 38,    /* 0 generic (v2), 1 drum, 2 synth: transpose (synth only),
                              master tune and pitch bend (not drum)                    */
   PE_P_BASE_NOTE = 39,    /* MIDI 0..127 (60): ribbon/slider centre note, roll-hold note */
-  PE_P_COUNT = 40
+  /* ---- v3.1 (appended) */
+  PE_P_PART_LENGTH = 40,  /* 0 = follow the pattern (LENGTH / LAST_STEP), 1..128: the part
+                             plays its own steps 0..n-1, one per pattern onset, free-running
+                             from PLAY / pattern change (polymeter). Its motion follows. */
+  PE_P_COUNT = 41
 } pe_part_param;
 
 /* ---- Global parameters (pe_set_global_param) ---------------------------- */
@@ -248,7 +252,9 @@ typedef enum {
   PE_G_FX_SLOT_COUNT = 29, /* 1..PE_FX_SLOTS_MAX (PE_FX_SLOTS = 3): slots 0..n-1 exist;
                               slots >= n are fully bypassed (not processed, no
                               output, parts selecting them play dry)               */
-  PE_G_COUNT = 30
+  /* ---- v3.1 (appended): performance-scoped */
+  PE_G_FILL = 30,          /* 0/1 (0): FILL condition true (step conditions FILL / !FILL) */
+  PE_G_COUNT = 31
 } pe_global_param;
 
 typedef enum { PE_TARGET_ACTIVE = 0, PE_TARGET_PENDING = 1 } pe_edit_target;
@@ -285,7 +291,14 @@ PE_API int32_t pe_set_global_param(pe_engine* e, int32_t param, float value);
  *               long gate is still open (end >= onset; exactly 1.0 = up to the
  *               next onset, the v2 tie) plays LEGATO: no osc / EG / LFO
  *               retrigger (mono: pitch change, poly: repeated notes continue).
- * on = 0 clears the step. Accent parts 16/17: only `on` is used. */
+ * on = 0 clears the step. Accent parts 16/17: only `on` is used.
+ * v3.1 step flags packed into `on` (0 = off, any other value = on):
+ *   bits 0..7   chance: 1 = 100 %, 2..100 = (value - 1) % (1..99 %)
+ *   bits 8..11  condition: 0 none, 1 1:2, 2 2:2, 3 1:3, 4 2:3, 5 3:3, 6 1:4, 7 2:4,
+ *               8 3:4, 9 4:4 (A:B = plays in loop A of every B), 10 1ST, 11 !1ST,
+ *               12 FILL, 13 !FILL (PE_G_FILL)
+ *   bits 12..15 micro timing, signed -8..7 in 1/16 step (late > 0); v2 callers
+ *               pass 1 (= 100 %, no condition, on the grid). */
 PE_API int32_t pe_set_step(pe_engine* e, int32_t part, int32_t step, int32_t on,
                            int32_t n0, int32_t n1, int32_t n2, int32_t n3,
                            float velocity, float gate);

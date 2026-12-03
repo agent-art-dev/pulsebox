@@ -104,6 +104,7 @@ int32_t parseSteps(const Span& s, Pattern& pt) noexcept {
       for (int k = 0; k < kNotesPerStep; ++k) sd.notes[k] = static_cast<int8_t>(n[k]);
       sd.velocity = clampf(vel, 0.0f, 1.0f);
       sd.gate = clampf(gate, 0.0f, PE_MAX_GATE_STEPS);
+      decodeStepFlags(sd, static_cast<uint32_t>(r[2]) | (static_cast<uint32_t>(r[3]) << 8));  // v3.1
     }
     pt.steps[part][step] = sd;
   }

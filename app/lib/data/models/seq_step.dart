@@ -22,6 +22,9 @@ final class SeqStep {
     double velocity = 0.8,
     double gate = 0.5,
     bool tie = false,
+    this.chance = 100,
+    this.condition = StepCondition.none,
+    this.micro = 0,
   }) : velocity = velocity,
        gate = tie && gate < 1.0 ? 1.0 : gate;
 
@@ -63,6 +66,19 @@ final class SeqStep {
   /// Gate length in steps (0.02..128).
   final double gate;
 
+  /// Chance the step plays, 1..100 % (v3.1).
+  final int chance;
+
+  /// Condition (A:B loops, 1ST, FILL …) the step plays under (v3.1).
+  final StepCondition condition;
+
+  /// Micro timing in 1/16 step, −8..7 (late > 0, v3.1).
+  final int micro;
+
+  /// Whether chance, condition or micro timing differ from a plain step.
+  bool get hasTrigFlags =>
+      chance < 100 || condition != StepCondition.none || micro != 0;
+
   /// v2 alias: legato into the next step (`gate >= 1`).
   bool get tie => gate >= 1.0;
 
@@ -95,6 +111,9 @@ final class SeqStep {
     double? velocity,
     double? gate,
     bool? tie,
+    int? chance,
+    StepCondition? condition,
+    int? micro,
   }) {
     var g = clampGate(gate ?? this.gate);
     if (tie == true && g < 1.0) g = 1.0;
@@ -104,6 +123,9 @@ final class SeqStep {
       notes: notes == null ? this.notes : normalizeNotes(notes),
       velocity: (velocity ?? this.velocity).clamp(0.0, 1.0).toDouble(),
       gate: g,
+      chance: (chance ?? this.chance).clamp(1, 100).toInt(),
+      condition: condition ?? this.condition,
+      micro: (micro ?? this.micro).clamp(-8, 7).toInt(),
     );
   }
 
@@ -134,16 +156,24 @@ final class SeqStep {
         notes: notes,
         velocity: velocity,
         gate: engineGate,
+        chance: chance,
+        condition: condition,
+        micro: micro,
       );
     }
   }
 
   /// Compact JSON (only used for steps that are on): `{n, v, g}`; `g` in
   /// steps.
+  /// v3.1 adds `p` (chance %), `c` (condition label) and `m` (micro
+  /// timing, 1/16 step) – only when they differ from the defaults.
   Map<String, Object?> toJson() => <String, Object?>{
     'n': notes,
     'v': round4(velocity),
     'g': round4(gate),
+    if (chance < 100) 'p': chance,
+    if (condition != StepCondition.none) 'c': condition.label,
+    if (micro != 0) 'm': micro,
   };
 
   /// Reads v3 JSON. Lenient: a v2 `t: true` raises the gate to 1.
@@ -156,6 +186,11 @@ final class SeqStep {
     velocity: readDouble(json, 'v', 0.8, min: 0, max: 1),
     gate: readDouble(json, 'g', 0.5, min: minGate, max: maxGate),
     tie: readBool(json, 't', false),
+    chance: (asInt(json['p']) ?? 100).clamp(1, 100).toInt(),
+    condition: json['c'] is String
+        ? (StepCondition.tryParse(json['c']! as String) ?? StepCondition.none)
+        : StepCondition.none,
+    micro: (asInt(json['m']) ?? 0).clamp(-8, 7).toInt(),
   );
 
   @override
@@ -164,12 +199,24 @@ final class SeqStep {
       other.on == on &&
       listEquals(other.notes, notes) &&
       other.velocity == velocity &&
-      other.gate == gate;
+      other.gate == gate &&
+      other.chance == chance &&
+      other.condition == condition &&
+      other.micro == micro;
 
   @override
-  int get hashCode => Object.hash(on, Object.hashAll(notes), velocity, gate);
+  int get hashCode => Object.hash(
+    on,
+    Object.hashAll(notes),
+    velocity,
+    gate,
+    chance,
+    condition,
+    micro,
+  );
 
   @override
   String toString() =>
-      'SeqStep(on: $on, notes: $notes, vel: $velocity, gate: $gate)';
+      'SeqStep(on: $on, notes: $notes, vel: $velocity, gate: $gate'
+      '${hasTrigFlags ? ', chance: $chance, cond: ${condition.label}, micro: $micro' : ''})';
 }

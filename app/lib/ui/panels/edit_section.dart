@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -902,9 +903,334 @@ class ModSection extends StatelessWidget {
           PartParamKnob(param: PartParam.modDepth, labelOverride: 'DEPTH'),
           PartParamKnob(param: PartParam.modSpeed, labelOverride: 'SPEED'),
         ]),
+        const SizedBox(height: 8),
+        const ModScope(),
       ],
     );
   }
+}
+
+/// Live view of the part's modulation: the LFO shape with a dot running at
+/// the real rate (free Hz or tempo-synced) and a line saying what is
+/// modulated – or why nothing is ("MOD TYPE is Off", "DEPTH is 0").
+class ModScope extends StatelessWidget {
+  const ModScope({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final gb = SessionScope.of(context);
+    final tables = gb.session.tables;
+    return ValueListenableBuilder<double>(
+      valueListenable: gb.slices.bpm,
+      builder: (context, bpm, _) => PartSoundSelect<(int, double, double, int, int, int)>(
+        debugLabel: 'mod-scope',
+        select: (part, _) => (
+          part.modType,
+          part[PartParam.modDepth],
+          part[PartParam.modSpeed],
+          part[PartParam.modSync].round(),
+          part[PartParam.modDest].round(),
+          part[PartParam.filterType].round(),
+        ),
+        builder: (context, m) {
+          final (type, depth, speed, sync, dest, filter) = m;
+          final info = ModInfo.of(
+            tables.nameOf(PeTable.mod, type),
+            depth: depth,
+            speed: speed,
+            sync: sync,
+            dest: ModDest.fromValue(dest),
+            bpm: bpm,
+            filterOff: tables.filterCategoryOf(filter).value == 0,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SizedBox(
+                height: 44,
+                child: _ModWave(key: const ValueKey<String>('mod-scope'), info: info),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                info.status,
+                key: const ValueKey<String>('mod-status'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: PulseText.muted.copyWith(
+                  fontSize: 11,
+                  color: info.active ? Pc.text : Pc.textMuted,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// What a MOD setting does, derived from the type name and the params
+/// (mirrors the engine's tables and speed curves).
+@immutable
+class ModInfo {
+  const ModInfo({
+    required this.shape,
+    required this.periodSeconds,
+    required this.depth,
+    required this.status,
+    required this.active,
+  });
+
+  factory ModInfo.of(
+    String typeName, {
+    required double depth,
+    required double speed,
+    required int sync,
+    required ModDest dest,
+    required double bpm,
+    required bool filterOff,
+  }) {
+    final n = typeName.toLowerCase();
+    final shape = n == 'off' || n.isEmpty
+        ? ModShapeView.off
+        : n.startsWith('eg') || n.contains('envelope')
+        ? ModShapeView.eg
+        : n.contains('s&h')
+        ? ModShapeView.sampleHold
+        : n.contains('random')
+        ? ModShapeView.random
+        : n.contains('saw down')
+        ? ModShapeView.sawDown
+        : n.contains('saw')
+        ? ModShapeView.saw
+        : n.contains('square')
+        ? ModShapeView.square
+        : n.contains('sine')
+        ? ModShapeView.sine
+        : ModShapeView.triangle;
+    const generic = <String>{'saw', 'square', 'triangle', 's&h', 'envelope'};
+    final classic = generic.contains(n) || sync >= 0;
+    final synced = sync < 0 ? n.startsWith('sync') : sync == 1;
+    final s = speed.clamp(0.0, 1.0);
+    double period;
+    final rate = ParamFormat.modSpeed(speed, typeName: typeName, sync: sync);
+    if (synced) {
+      final beats = classic
+          ? 32.0 / (1 << (s * 9).round())
+          : 4.0 / (1 << (s * 7).round()) * 4.0;
+      period = beats * 60.0 / (bpm <= 0 ? 120 : bpm);
+    } else {
+      final hz = 0.05 * math.pow(classic ? 2000.0 : 400.0, s);
+      period = 1 / hz;
+    }
+    final target = dest != ModDest.tableDefault
+        ? dest.label
+        : n.contains('>')
+        ? typeName.split('>').last.trim().replaceAll(' Up', '').replaceAll(' Down', '')
+        : 'Pitch';
+    final pct = (depth.abs() * 100).round();
+    String status;
+    var active = false;
+    if (shape == ModShapeView.off) {
+      status = 'MOD is off – choose a MOD TYPE (or a destination) to modulate this part.';
+    } else if (pct == 0) {
+      status = 'DEPTH is 0 – turn it up to hear the modulation.';
+    } else {
+      active = true;
+      final what = shape == ModShapeView.eg ? 'Envelope' : '${_shapeName(shape)} LFO, $rate';
+      status = '$what → $target · depth ${depth < 0 ? '−' : ''}$pct %';
+      if (target.toLowerCase() == 'cutoff' && filterOff) {
+        status += ' · filter is Off, plays through a low-pass';
+      }
+    }
+    return ModInfo(
+      shape: shape,
+      periodSeconds: shape == ModShapeView.eg ? 1.0 : period,
+      depth: depth.abs().clamp(0.0, 1.0).toDouble(),
+      status: status,
+      active: active,
+    );
+  }
+
+  final ModShapeView shape;
+  final double periodSeconds;
+  final double depth;
+  final String status;
+  final bool active;
+
+  static String _shapeName(ModShapeView s) => switch (s) {
+    ModShapeView.triangle => 'Triangle',
+    ModShapeView.sine => 'Sine',
+    ModShapeView.saw => 'Saw',
+    ModShapeView.sawDown => 'Saw down',
+    ModShapeView.square => 'Square',
+    ModShapeView.sampleHold => 'S&H',
+    ModShapeView.random => 'Random',
+    ModShapeView.eg => 'Envelope',
+    ModShapeView.off => 'Off',
+  };
+
+  /// Value −1..1 of the shape at phase [ph] (0..1); [cycle] varies S&H.
+  double valueAt(double ph, int cycle) {
+    switch (shape) {
+      case ModShapeView.triangle:
+        return 1 - 4 * (ph - 0.5).abs();
+      case ModShapeView.sine:
+        return math.sin(2 * math.pi * ph);
+      case ModShapeView.saw:
+        return 2 * ph - 1;
+      case ModShapeView.sawDown:
+        return 1 - 2 * ph;
+      case ModShapeView.square:
+        return ph < 0.5 ? 1 : -1;
+      case ModShapeView.sampleHold:
+        return _rnd(cycle);
+      case ModShapeView.random:
+        return _rnd(cycle) + (_rnd(cycle + 1) - _rnd(cycle)) * ph;
+      case ModShapeView.eg:
+        return ph < 0.1 ? ph / 0.1 : math.exp(-(ph - 0.1) * 5);
+      case ModShapeView.off:
+        return 0;
+    }
+  }
+
+  static double _rnd(int i) {
+    final x = math.sin(i * 12.9898 + 78.233) * 43758.5453;
+    return (x - x.floorToDouble()) * 2 - 1;
+  }
+}
+
+enum ModShapeView { off, triangle, sine, saw, sawDown, square, sampleHold, random, eg }
+
+class _ModWave extends StatefulWidget {
+  const _ModWave({super.key, required this.info});
+
+  final ModInfo info;
+
+  @override
+  State<_ModWave> createState() => _ModWaveState();
+}
+
+class _ModWaveState extends State<_ModWave> with SingleTickerProviderStateMixin {
+  late final _ticker = createTicker(_tick);
+  double _t = 0;
+  Duration _last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_ModWave old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final run = widget.info.active;
+    if (run && !_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    } else if (!run && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _tick(Duration now) {
+    final dt = _last == Duration.zero ? 0.0 : (now - _last).inMicroseconds / 1e6;
+    _last = now;
+    setState(() => _t += dt);
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = widget.info;
+    // Very fast LFOs are shown slowed down to stay readable (max 4 cycles/s).
+    final period = math.max(info.periodSeconds, 0.25);
+    final cycles = _t / period;
+    return Semantics(
+      label: info.status,
+      child: CustomPaint(
+        painter: _ModWavePainter(
+          info: info,
+          phase: cycles - cycles.floorToDouble(),
+          cycle: cycles.floor(),
+          line: Pc.accent,
+          muted: Pc.textMuted,
+          surface: Pc.panelHigh,
+        ),
+      ),
+    );
+  }
+}
+
+class _ModWavePainter extends CustomPainter {
+  _ModWavePainter({
+    required this.info,
+    required this.phase,
+    required this.cycle,
+    required this.line,
+    required this.muted,
+    required this.surface,
+  });
+
+  final ModInfo info;
+  final double phase;
+  final int cycle;
+  final Color line;
+  final Color muted;
+  final Color surface;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(8));
+    canvas.drawRRect(r, Paint()..color = surface);
+    final mid = size.height / 2;
+    canvas.drawLine(
+      Offset(8, mid),
+      Offset(size.width - 8, mid),
+      Paint()
+        ..color = muted.withValues(alpha: 0.35)
+        ..strokeWidth = 1,
+    );
+    if (info.shape == ModShapeView.off) return;
+    // Two cycles across the width; amplitude = depth.
+    final amp = (size.height / 2 - 6) * (info.active ? math.max(info.depth, 0.15) : 0.15);
+    final w = size.width - 16;
+    final path = Path();
+    const n = 120;
+    for (var i = 0; i <= n; i++) {
+      final x = i / n * 2;
+      final c = x.floor();
+      final v = info.valueAt(x - c, cycle + c);
+      final p = Offset(8 + w * i / n, mid - v * amp);
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    final color = info.active ? line : muted;
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color.withValues(alpha: info.active ? 0.9 : 0.5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    if (!info.active) return;
+    final v = info.valueAt(phase, cycle);
+    final dot = Offset(8 + w * phase / 2, mid - v * amp);
+    canvas.drawCircle(dot, 5, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_ModWavePainter old) =>
+      old.phase != phase || old.info != info || old.line != line || old.cycle != cycle;
 }
 
 // ---------------------------------------------------------------------------

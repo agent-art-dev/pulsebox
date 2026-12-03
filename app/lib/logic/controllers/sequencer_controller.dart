@@ -175,6 +175,42 @@ class SequencerController extends SessionController {
   void setTie(int step, bool tie) =>
       _edit(step, (s) => s.copyWith(tie: tie), 'Tie', #tie);
 
+  // ---- v3.1: chance, condition, micro timing, part length ----
+
+  /// Chance 1..100 % that [step] plays.
+  void setChance(int step, int percent) =>
+      _edit(step, (s) => s.copyWith(chance: percent), 'Chance', #chance);
+
+  /// Condition [step] plays under (A:B loops, 1ST, FILL …).
+  void setCondition(int step, StepCondition c) =>
+      _edit(step, (s) => s.copyWith(condition: c), 'Condition', #condition);
+
+  /// Micro timing of [step] in 1/16 step (−8..7, late > 0).
+  void setMicro(int step, int sixteenths) =>
+      _edit(step, (s) => s.copyWith(micro: sixteenths), 'Micro timing', #micro);
+
+  /// Own length of [part] (default: the selected part) in steps; 0 = follow
+  /// the pattern (polymeter when different).
+  int partLength({int? part}) =>
+      session.pattern.parts[part ?? partIndex][PartParam.partLength].round();
+
+  void setPartLength(int steps, {int? part}) {
+    final p = part ?? partIndex;
+    final v = steps.clamp(0, PeConst.maxSteps).toDouble();
+    session.updatePart(
+      p,
+      (x) => x.withParam(PartParam.partLength, v),
+      undoLabel: 'Part length',
+    );
+    session.commands.setPartParam(p, PartParam.partLength, v);
+  }
+
+  /// Steps of [part] that play: its own length, else the pattern's.
+  bool isInPartLength(int step, {int? part}) {
+    final len = partLength(part: part);
+    return len <= 0 ? isPlayable(step) : step < len;
+  }
+
   // ---- accents (v3) ----
 
   /// Accent track of [group] in the current pattern.

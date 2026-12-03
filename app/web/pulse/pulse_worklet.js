@@ -46,7 +46,7 @@
 
 const NUM_PARTS = 16;
 const NUM_PART_SLOTS = 18;         // + accent parts 16/17
-const NUM_PART_PARAMS = 40;
+const NUM_PART_PARAMS = 41;  // PE_P_COUNT (v3.1: + PART_LENGTH)
 const FX_SLOTS = 3;
 const EVENT_BYTES = 24;            // sizeof(pe_out_event)
 const MAX_EVENTS_PER_POLL = 256;

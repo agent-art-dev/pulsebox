@@ -14,6 +14,7 @@ class PatternRow extends StatelessWidget {
     required this.playing,
     required this.queued,
     required this.onTap,
+    this.onAddToSong,
   });
 
   final int index;
@@ -23,6 +24,9 @@ class PatternRow extends StatelessWidget {
   final bool playing;
   final bool queued;
   final VoidCallback onTap;
+
+  /// "+ song": appends the pattern as a block to the selected song.
+  final VoidCallback? onAddToSong;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +84,15 @@ class PatternRow extends StatelessWidget {
                   Icon(Icons.schedule_rounded, size: 18, color: Pc.accent),
                 if (playing)
                   Icon(Icons.play_arrow_rounded, size: 20, color: Pc.play),
+                if (onAddToSong != null)
+                  IconButton(
+                    key: ValueKey<String>('add-to-song-$index'),
+                    tooltip: 'Add $label to the song',
+                    visualDensity: VisualDensity.compact,
+                    iconSize: 20,
+                    onPressed: onAddToSong,
+                    icon: Icon(Icons.playlist_add_rounded, color: Pc.textMuted),
+                  ),
               ],
             ),
           ),

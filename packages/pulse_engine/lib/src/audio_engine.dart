@@ -217,6 +217,9 @@ final class EngineCommand {
     List<int> notes = const <int>[],
     double velocity = 0.8,
     double gate = 0.5,
+    int chance = 100,
+    StepCondition condition = StepCondition.none,
+    int micro = 0,
   }) {
     const op = 'pe_set_step';
     _partSlot(op, part);
@@ -237,7 +240,7 @@ final class EngineCommand {
     return EngineCommand._(op, <num>[
       part,
       step,
-      1,
+      packStepFlags(chance: chance, condition: condition, micro: micro),
       n[0],
       n[1],
       n[2],
@@ -758,6 +761,9 @@ abstract interface class EngineCommands {
     List<int> notes = const <int>[],
     double velocity = 0.8,
     double gate = 0.5,
+    int chance = 100,
+    StepCondition condition = StepCondition.none,
+    int micro = 0,
   });
   void setMotion(int part, PartParam param, int step, double? value);
   void clearMotion([int part = -1]);
@@ -827,6 +833,9 @@ mixin EngineCommandEncoder implements EngineCommands {
     List<int> notes = const <int>[],
     double velocity = 0.8,
     double gate = 0.5,
+    int chance = 100,
+    StepCondition condition = StepCondition.none,
+    int micro = 0,
   }) => send(
     EngineCommand.setStep(
       part,
@@ -835,6 +844,9 @@ mixin EngineCommandEncoder implements EngineCommands {
       notes: notes,
       velocity: velocity,
       gate: gate,
+      chance: chance,
+      condition: condition,
+      micro: micro,
     ),
   );
 

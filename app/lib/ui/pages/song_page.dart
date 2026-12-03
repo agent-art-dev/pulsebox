@@ -669,7 +669,7 @@ class _SongExportSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text('EXPORT SONG (WAV)', style: PulseText.caption),
+            Text('EXPORT SONG (WAV / MIDI)', style: PulseText.caption),
             const SizedBox(height: 8),
             Text(
               '${Project.songLabel(i)} ${songs.song.name} · '
@@ -715,6 +715,19 @@ class _SongExportSheet extends StatelessWidget {
                       },
                 icon: const Icon(Icons.file_download_rounded),
                 label: const Text('Render & download WAV'),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('song-export-midi'),
+                onPressed: songs.song.isEmpty
+                    ? null
+                    : () async {
+                        ex.resetStatus();
+                        final path = await ex.exportSongMidi(i);
+                        if (path != null) gb.session.message.value = 'Saved $path';
+                      },
+                icon: const Icon(Icons.piano_rounded),
+                label: const Text('Download MIDI file (.mid)'),
               ),
             ],
           ],

@@ -14,11 +14,15 @@ final class FakeStep {
     required this.notes,
     required this.velocity,
     required this.gate,
+    this.flags = 1,
   });
 
   final List<int> notes;
   final double velocity;
   final double gate;
+
+  /// v3.1 step flags (chance / condition / micro timing; 1 = plain).
+  final int flags;
 
   @override
   String toString() => 'FakeStep(notes: $notes, vel: $velocity, gate: $gate)';
@@ -475,6 +479,7 @@ final class FakeAudioEngine
                 ],
                 velocity: d(7),
                 gate: d(8),
+                flags: i(2) & 0xffff,
               );
       case 'pe_set_motion':
         final v = d(3);

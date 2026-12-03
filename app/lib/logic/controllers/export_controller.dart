@@ -6,6 +6,7 @@ import 'package:pulse_engine/pulse_engine.dart';
 import '../../data/audio/wav_codec.dart';
 import '../../data/models/models.dart';
 import '../../data/repository/project_repository_base.dart' show decodeJsonObject;
+import '../midi_file.dart';
 import '../song_arranger.dart';
 import 'session_controller.dart';
 
@@ -421,6 +422,47 @@ class ExportController extends SessionController {
     final s = name.trim().replaceAll(RegExp(r'[^A-Za-z0-9 _\-]'), '_');
     return s.isEmpty ? 'pulsebox' : s;
   }
+
+  // ---- MIDI files (.mid, v3.1) ----
+
+  bool _isDrum(Part p) =>
+      p.kind == PartKind.drum || (p.kind == PartKind.generic && session.tables.isDrumOsc(p.oscType));
+
+  /// Standard MIDI file of pattern [index] (see [MidiFileWriter.pattern]).
+  Uint8List encodePatternMidi(int index, {int? loops}) => MidiFileWriter.pattern(
+    session.patternAt(index),
+    session.settings.midi,
+    loops: loops,
+    isDrum: _isDrum,
+  );
+
+  /// Standard MIDI file of song [index] (see [MidiFileWriter.song]).
+  Uint8List encodeSongMidi(int index) => MidiFileWriter.song(
+    session.project.songs[index],
+    session.patternAt,
+    session.settings.midi,
+    lockedBpm: session.lockedBpm,
+    isDrum: _isDrum,
+  );
+
+  Future<String?> _saveMidi(String name, Uint8List bytes) async {
+    try {
+      final path = await session.platform.files.saveFile('${_safe(name)}.mid', bytes, mime: 'audio/midi');
+      status.value = ExportStatus(ExportPhase.done, path: path);
+      return path;
+    } on Object catch (e) {
+      status.value = ExportStatus(ExportPhase.error, message: '$e');
+      return null;
+    }
+  }
+
+  /// Saves/downloads pattern [index] as `<name>.mid`.
+  Future<String?> exportPatternMidi(int index, {int? loops}) =>
+      _saveMidi(session.patternAt(index).name, encodePatternMidi(index, loops: loops));
+
+  /// Saves/downloads song [index] as `<name>.mid`.
+  Future<String?> exportSongMidi(int index) =>
+      _saveMidi(session.project.songs[index].name, encodeSongMidi(index));
 
   // ---- patterns (.pulse) ----
 

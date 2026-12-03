@@ -32,8 +32,11 @@ enum Model : uint8_t {
   M_HOOVER, M_REESE, M_HARDLEAD, M_VOX, M_PIANO, M_EPIANO, M_SUBBASS, M_PLUCKBELL,
   // v3 (dsp_osc_v3.inc)
   M_V3_ANALOG, M_V3_DUAL, M_V3_CHORD, M_V3_UNISON, M_V3_RING, M_V3_SYNC, M_V3_CROSS, M_V3_PM,
-  M_V3_SHAPER, M_V3_ADD, M_V3_COMB, M_V3_FORMANT, M_V3_NOISE, M_V3_ROM, M_V3_DRUMROM, M_V3_INCOMB
+  M_V3_SHAPER, M_V3_ADD, M_V3_COMB, M_V3_FORMANT, M_V3_NOISE, M_V3_ROM, M_V3_DRUMROM, M_V3_INCOMB,
+  // v3.1 (dsp_osc_v31.inc)
+  M_V31_ZAAG, M_V31_SCREECH, M_V31_808, M_V31_GROWL, M_V31_KICK
 };
+constexpr int M_V31_FIRST = M_V31_ZAAG;
 constexpr int M_V3_FIRST = M_V3_ANALOG;
 
 enum Cat : uint8_t { C_KICK = 0, C_SNARE, C_HAT, C_CLAP, C_TOM, C_PERC, C_CYMBAL, C_SYNTH, C_NOISE, C_SAMPLE, C_AUDIO_IN,
@@ -259,6 +262,13 @@ constexpr OscDef kOsc[] = {
     {"ROM Shaper", C_SYNTH, M_V3_ROM, 2},
     {"Drum ROM", C_DRUM_ROM, M_V3_DRUMROM, 0},
     {"Audio In Comb", C_AUDIO_IN, M_V3_INCOMB, 0},
+    // ---- v3.1 (append only)
+    {"Zaag Bass", C_SYNTH, M_V31_ZAAG, 0},
+    {"Screech Lead", C_SYNTH, M_V31_SCREECH, 0},
+    {"808 Bass", C_SYNTH, M_V31_808, 0},
+    {"FM Growl", C_SYNTH, M_V31_GROWL, 0},
+    {"Kick Zaag", C_KICK, M_V31_KICK, 0},
+    {"Kick Hardstyle", C_KICK, M_V31_KICK, 1},
 };
 constexpr int kOscCount = static_cast<int>(sizeof(kOsc) / sizeof(kOsc[0]));
 
@@ -307,7 +317,12 @@ constexpr float kFormants[5][3] = {
     {570.f, 840.f, 2410.f}, {300.f, 870.f, 2240.f}};
 
 #include "dsp_osc_v21.inc"
+// v3.1 models (defined in dsp_osc_v31.inc, dispatched from the v3 code)
+void initV31(OscState& s, const OscDef& d) noexcept;
+void decayV31(OscState& s) noexcept;
+void runV31(OscState& s, const OscDef& d, float* __restrict outL, int n) noexcept;
 #include "dsp_osc_v3.inc"
+#include "dsp_osc_v31.inc"
 
 // v3 introspection data per model
 inline const V3Info* v3Info(int type) noexcept {
@@ -330,13 +345,19 @@ inline const V3Info* v3Info(int type) noexcept {
       {M_V3_ROM, -2, nullptr, "Shape", UNIT_NORM, "Character", UNIT_BIPOLAR},     // variant 2
       {M_V3_DRUMROM, -1, nullptr, "Tune", UNIT_SEMITONES24, "Start / Reverse", UNIT_BIPOLAR},
       {M_V3_INCOMB, 0, nullptr, "Feedback", UNIT_NORM, "Comb Pitch", UNIT_OCTAVES4},
+      {M_V31_ZAAG, 0, nullptr, "Zaag", UNIT_NORM, "Detune", UNIT_NORM},
+      {M_V31_SCREECH, 0, nullptr, "Scream", UNIT_NORM, "Detune", UNIT_NORM},
+      {M_V31_808, 0, nullptr, "Drive", UNIT_NORM, "Pitch Drop", UNIT_NORM},
+      {M_V31_GROWL, 0, nullptr, "Growl", UNIT_NORM, "Formant", UNIT_NORM},
+      {M_V31_KICK, 0, nullptr, "Zaag", UNIT_NORM, "Tune", UNIT_SEMITONES24},       // variant 0
+      {M_V31_KICK, 0, nullptr, "Distortion", UNIT_NORM, "Tail Pitch", UNIT_SEMITONES24},  // variant 1
   };
   if (type < 0 || type >= kOscCount) return nullptr;
   const OscDef& d = kOsc[type];
   if (d.model < M_V3_FIRST) return nullptr;
   int k = 0;
   for (const V3Info& in : kInfo) {
-    if (in.model == d.model) return &kInfo[k + (d.model == M_V3_ROM ? d.variant : 0)];
+    if (in.model == d.model) return &kInfo[k + ((d.model == M_V3_ROM || d.model == M_V31_KICK) ? d.variant : 0)];
     ++k;
   }
   return nullptr;
@@ -454,7 +475,8 @@ void Oscillator::setDrumDecay(float scale) { using namespace osc_detail;
   s.decay = clampf(finiteOr(scale, 1.0f), 0.25f, 4.0f);
   for (int i = 0; i < 4; ++i)
     if (s.envBase[i] > 0.0f) s.envCoef[i] = t60(s.envBase[i] * s.decay, s.sr);
-  if (kOsc[clampType(s.type)].model >= M_V3_FIRST) osc_detail::decayV3(s);
+  if (kOsc[clampType(s.type)].model >= M_V31_FIRST) osc_detail::decayV31(s);
+  else if (kOsc[clampType(s.type)].model >= M_V3_FIRST) osc_detail::decayV3(s);
   else if (kOsc[clampType(s.type)].model >= M_DRUMHEAD) osc_detail::decayV21(s);
 }
 

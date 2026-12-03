@@ -104,6 +104,46 @@ class PatternController extends SessionController {
     send: const [GlobalParam.length],
   );
 
+  /// Sets the length to [bars] (1..8). Growing with [repeat] fills the new
+  /// bars of every part with the existing loop (steps and per-step motion
+  /// repeat cyclically), so the track keeps playing and can be varied bar by
+  /// bar. Without [repeat] (or when shrinking) only the length changes;
+  /// steps beyond the length stay hidden like on the hardware.
+  void resizeBars(int bars, {bool repeat = true}) {
+    final old = session.pattern.lengthBars;
+    final n = bars.clamp(1, PeConst.maxBars).toInt();
+    if (n == old) return;
+    if (n < old || !repeat) {
+      setLengthBars(n);
+      return;
+    }
+    final from = old * PeConst.stepsPerBar;
+    final to = n * PeConst.stepsPerBar;
+    session.updateCurrentPattern(
+      (p) => p.copyWith(
+        lengthBars: n,
+        parts: <Part>[for (final part in p.parts) _repeatPart(part, from, to)],
+      ),
+      undoLabel: 'Extend to $n bars',
+    );
+    session.resyncPattern();
+  }
+
+  static Part _repeatPart(Part part, int loop, int to) {
+    final steps = List<SeqStep>.of(part.steps);
+    for (var i = loop; i < to; i++) {
+      steps[i] = steps[i % loop];
+    }
+    final motion = <PartParam, MotionLane>{
+      for (final e in part.motion.entries)
+        e.key: <double?>[
+          for (var i = 0; i < e.value.length; i++)
+            (i >= loop && i < to) ? e.value[i % loop] : e.value[i],
+        ],
+    };
+    return part.copyWith(steps: steps, motion: motion);
+  }
+
   /// BEAT. In classic mode (`GlobalSettings.classicMode`) the last step is reset to
   /// 16 (12 for triplet beats).
   void setBeat(Beat beat) {

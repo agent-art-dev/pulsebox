@@ -8,6 +8,7 @@ import '../../theme/pulse_theme.dart';
 import '../pages/step_edit_sheet.dart';
 import '../widgets/common.dart';
 import '../widgets/pad_button.dart';
+import '../widgets/param_controls.dart' show confirm;
 
 /// Pad mode buttons (TRIGGER … PATTERN SET) plus PART MUTE / PART ERASE.
 class PadModeButtons extends StatelessWidget {
@@ -156,7 +157,10 @@ class StepButtons extends StatelessWidget {
                   selected: seq.selectedBar == b,
                   enabled: b < seq.lengthBars,
                   playhead: seq.playhead,
-                  onPressed: () => seq.selectBar(b),
+                  onPressed: () => b < seq.lengthBars
+                      ? seq.selectBar(b)
+                      : unawaited(_extendTo(context, gb, b + 1)),
+                  onLongPress: () => unawaited(_lengthMenu(context, gb, b + 1)),
                 ),
               );
             }
@@ -199,6 +203,60 @@ class StepButtons extends StatelessWidget {
   }
 }
 
+/// Tap on a dimmed bar: extend the pattern to [bars] – repeating the
+/// existing bars (default) or with empty bars – and show the new bar.
+Future<void> _extendTo(BuildContext context, Groovebox gb, int bars) async {
+  final cur = gb.sequencer.lengthBars;
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      key: const ValueKey<String>('extend-dialog'),
+      title: Text('Extend to $bars bars?'),
+      content: Text(
+        'The pattern is $cur bar${cur == 1 ? '' : 's'} long. '
+        '“Repeat” fills the new bars of every part with the existing loop '
+        '(notes and motion), so you can vary it bar by bar. '
+        '“Empty” only makes the pattern longer.',
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          key: const ValueKey<String>('extend-empty'),
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Empty'),
+        ),
+        FilledButton(
+          key: const ValueKey<String>('extend-repeat'),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Repeat'),
+        ),
+      ],
+    ),
+  );
+  if (r == null) return;
+  gb.patterns.resizeBars(bars, repeat: r);
+  gb.sequencer.selectBar(bars - 1);
+}
+
+/// Long-press on a bar: set the pattern length to [bars] (extend or
+/// shorten).
+Future<void> _lengthMenu(BuildContext context, Groovebox gb, int bars) async {
+  final cur = gb.sequencer.lengthBars;
+  if (bars > cur) return _extendTo(context, gb, bars);
+  if (bars == cur) return;
+  final ok = await confirm(
+    context,
+    title: 'Shorten to $bars bar${bars == 1 ? '' : 's'}?',
+    message: 'Bars ${bars + 1}–$cur stop playing. Their steps are kept '
+        '(hidden) and come back when you extend again.',
+    action: 'Shorten',
+  );
+  if (ok) gb.patterns.resizeBars(bars);
+}
+
 class _SmallIcon extends StatelessWidget {
   const _SmallIcon({
     required this.icon,
@@ -226,6 +284,7 @@ class _BarButton extends StatelessWidget {
     required this.enabled,
     required this.playhead,
     required this.onPressed,
+    this.onLongPress,
   });
 
   final int bar;
@@ -233,6 +292,7 @@ class _BarButton extends StatelessWidget {
   final bool enabled;
   final ValueListenable<int> playhead;
   final VoidCallback onPressed;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -241,12 +301,18 @@ class _BarButton extends StatelessWidget {
       select: (step) => step >= 0 && step ~/ PeConst.stepsPerBar == bar,
       builder: (context, playing) => LampButton(
         label: '${bar + 1}',
-        semanticLabel: 'Bar ${bar + 1}${playing ? ', playing' : ''}',
+        semanticLabel: enabled
+            ? 'Bar ${bar + 1}${playing ? ', playing' : ''}'
+            : 'Bar ${bar + 1}, extend pattern',
+        tooltip: enabled
+            ? 'Bar ${bar + 1} – long-press to change the pattern length'
+            : 'Extend the pattern to ${bar + 1} bars',
         lit: selected,
         filled: true,
         dimmed: !enabled,
         icon: playing ? Icons.play_arrow_rounded : null,
         onPressed: onPressed,
+        onLongPress: onLongPress,
       ),
     );
   }

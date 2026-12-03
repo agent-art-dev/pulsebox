@@ -100,7 +100,21 @@ struct StepData {
   int8_t notes[kNotesPerStep] = {60, -1, -1, -1};  // -1 = unused
   float velocity = 1.0f;
   float gate = 0.5f;  // in steps (0..128); >= 1 = long note (legato on overlap)
+  // v3.1 step flags (see pe_set_step): chance 1..100 %, condition, micro timing.
+  uint8_t chance = 100;
+  uint8_t cond = 0;
+  int8_t micro = 0;  // 1/16 step, -8..7
 };
+
+/// Decodes the v3.1 step flags (`on` of pe_set_step / blob byte 2 + 3) into `s`.
+inline void decodeStepFlags(StepData& s, uint32_t flags) noexcept {
+  const uint32_t c = flags & 0xffu;
+  s.chance = static_cast<uint8_t>(c <= 1u || c > 100u ? 100u : c - 1u);
+  const uint32_t cond = (flags >> 8) & 0xfu;
+  s.cond = static_cast<uint8_t>(cond > 13u ? 0u : cond);
+  const int m = static_cast<int>((flags >> 12) & 0xfu);
+  s.micro = static_cast<int8_t>(m >= 8 ? m - 16 : m);
+}
 
 /// FX slot motion point: on (-1 no data, 0, 1), p1/p2 valid where the mask bit is set.
 struct FxMotionPoint {

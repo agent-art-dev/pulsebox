@@ -10,8 +10,9 @@ Legende: **E** = C++-Engine, **D** = Dart-Logik (Controller/Model), **U** = UI
 | Funktion | Umsetzung | Ort |
 |---|---|---|
 | 16 Parts pro Pattern | 16 Parts | E D U |
-| Pattern-Länge 1–4 Takte (LENGTH), BEAT | 64 Steps, Länge 1–4 Takte; Beat 16tel / 32tel / 8tel-Triole / 16tel-Triole | E D U |
-| Step-Button (Takt/Oktave wählen) | Bar-Selector 1–4 (Sequencer-Modus) bzw. Oktave (Keyboard/Chord) | D U |
+| Pattern-Länge 1–4 Takte (LENGTH), BEAT | 128 Steps, Länge 1–8 Takte (graue Takt-Buttons verlängern das Pattern: wiederholen oder leer; Long-Press = Länge setzen); Beat 16tel / 32tel / 8tel-Triole / 16tel-Triole | E D U |
+| Step-Button (Takt/Oktave wählen) | Bar-Selector 1–8 (Sequencer-Modus) bzw. Oktave (Keyboard/Chord) | D U |
+| LAST STEP pro Part (Polymetrik) | Eigene Part-Länge 1–128 Steps („LEN“ in der Steps-Kachel); der Part loopt unabhängig vom Pattern (`PE_P_PART_LENGTH`) | E D U |
 | 250 Patterns, Name, Write, Copy (Shift+Write) | 250 Slots, Name, „Write“, „Save as…“ (Copy) | D U |
 | Pattern während Playback wechseln | Wechsel am Pattern-Ende (Engine-Double-Buffer) | E D |
 | PATTERN LEVEL | Pattern-Lautstärke | E D U |
@@ -19,6 +20,7 @@ Legende: **E** = C++-Engine, **D** = Dart-Logik (Controller/Model), **U** = UI
 | GROOVE TYPE / DEPTH | Groove-Templates (Timing+Velocity), Tiefe | E D U |
 | KEY / SCALE | pro Pattern, für Keyboard, Chord, Touch-Scale | D U |
 | CHAIN REPEAT / CHAIN TO | Song-artige Verkettung | D U |
+| Pattern Chain / Arrangement | Song = Blöcke (Pattern × Wiederholungen), Breite ∝ Takte; „+ Song“ an jeder Pattern-Zeile; **● REC** im Song-Tile nimmt live gespielte Pattern-Wechsel als Song auf (jeder Loop = Position, Wiederholungen = Block, ein Undo-Schritt) | D U |
 
 ## 2. Klangerzeugung pro Part (Edit-Section)
 | Funktion | Umsetzung | Ort |
@@ -27,7 +29,7 @@ Legende: **E** = C++-Engine, **D** = Dart-Logik (Controller/Model), **U** = UI
 | Pitch / Glide (Shift) | ±24 HT / Glide | E U |
 | Osc Edit | modellabhängig (Pulsbreite, Detune, FM-Index, Tone …); Sample: Startpunkt + Richtung | E |
 | Filter: Cutoff, Resonance, EG Int, LPF/HPF/BPF + Typen | Filter-Tabelle (mehrere LP/HP/BP-Charaktere + Off) | E U |
-| Modulation: Typ, Depth, Speed | Mod-Tabelle (LFO-Formen × Ziele, EG-Modulationen, tempo-sync) | E U |
+| Modulation: Typ, Depth, Speed | Mod-Tabelle (LFO-Formen × Ziele, EG-Modulationen, tempo-sync); Live-Anzeige der LFO-Kurve + Statuszeile; Ziel/Sync wählen schaltet MOD ein (Triangle, 50 %); Cutoff-Modulation ohne Filter läuft durch einen Tiefpass | E U |
 | Amp/EG: Level, Pan, Attack, Decay/Release, Amp-EG on/off | klassisches Verhalten; bei Samples & Amp-EG off: Decay = Gate-Time | E U |
 | MFX Send (on/off) | Part läuft durch Master-FX | E U |
 | Insert FX: Typ, Edit, On | IFX-Tabelle (Distortion, Bitcrusher, Compressor, EQ-Boost, Chorus, Flanger, Phaser, Ring-Mod, Auto-Pan, Tremolo …) | E U |
@@ -57,6 +59,8 @@ Legende: **E** = C++-Engine, **D** = Dart-Logik (Controller/Model), **U** = UI
 |---|---|---|
 | Realtime-Recording (Pads, Touch-Pad) | quantisiert in Steps, inkl. Akkorde | D |
 | Step Edit (Detail pro Step) | Noten (bis 4), Velocity, Gate (inkl. Tie) | D U |
+| Trig-Bedingungen (v3.1) | Chance 1–100 %, Bedingung A:B (1:2 … 4:4), 1ST, !1ST, FILL, !FILL; Badge in der Step-Zelle; FILL-Taste in der Pads-Kachel (halten = Fill, tippen = einrasten) | E D U |
+| Microtiming (v3.1) | pro Step −8…+7 Sechzehntel eines Steps (früh/spät, auch vor dem Raster) | E D U |
 | Motion Sequence (Smooth / Trigger Hold) für OSC Edit, Pitch, Cutoff, Reso, EG Int, Mod Speed/Depth, Level, Pan, Attack, Decay, IFX Edit, IFX On, MFX Send, Master-FX On/X/Y | Aufnahme in Dart, Wiedergabe samplegenau in der Engine; Clear Motion / Clear MFX Motion | E D U |
 | Metronom (Off/On/Rec0/Rec1/Rec2) | Klick in Engine; Rec-Modi = nur bei Aufnahme mit 0/1/2 Takten Vorzähler | E D U |
 | Part Utility: Clear Sequence, Clear Motion, Copy Part | ja | D U |
@@ -78,13 +82,14 @@ Legende: **E** = C++-Engine, **D** = Dart-Logik (Controller/Model), **U** = UI
 | Write / Global Write | Autosave + explizites Write je Pattern | D |
 | Export/Import Pattern (SD-Karte) | Datei-Export/Import (JSON `.pulse`) | D U |
 | Export Audio (Pattern, Pattern-Set) als WAV | Offline-Render (gleiche Engine), WAV-Download | E D U |
+| (Ableton-Export) | MIDI-Datei-Export (.mid, Typ 1, eine Spur pro Part) für Pattern und Songs – in jeder DAW nutzbar | D U |
 | Event Recorder / Event Player | Performance-Aufnahme (Pattern-Wechsel, Pads, Knobs, Tempo) & Wiedergabe | D U |
 | Factory Reset | ja | D U |
 | MIDI Global Channel, Clock Mode (Internal/Auto/Ext) | Web MIDI (Noten in/out, Clock in/out); nativ: Roadmap | D U |
 | Tap Tempo, BPM | ja (vorhanden) | D U |
 
 ## Bewusst ausgelassen (Hardware)
-Batterietyp, LCD-Kontrast, Power-Save, Auto-Power-Off, SD-Formatierung, Sync-In/Out-Buchsen (→ MIDI-Clock), Ableton-Live-Set-Export.
+Batterietyp, LCD-Kontrast, Power-Save, Auto-Power-Off, SD-Formatierung, Sync-In/Out-Buchsen (→ MIDI-Clock), Ableton-Live-Set-Export (→ MIDI-Datei-Export).
 
 ## Sound tables (Engine v2.1)
 
@@ -315,6 +320,18 @@ Wellenform-Modelle laufen 2× überabgetastet mit bandbegrenzten Mip-Tabellen + 
 | 106 | ROM Shaper | Synth | wie 104 | Shape-Tiefe (2× OS) | Character (Asymmetrie, BIPOLAR) |
 | 107 | Drum ROM | Drum ROM (11) | 207 Drum-ROM-Wellen | Tune ±24 HT (SEMITONES24) | Start (> 0.5) / Reverse (< 0.5) |
 | 108 | Audio In Comb | Audio In | – | Feedback | Comb Pitch 0…+4 Okt |
+
+### Oszillatoren v3.1 (PE_TABLE_OSC, angehängt)
+| # | Name | Kat. | WAVE | EDIT 1 | EDIT 2 |
+|---|---|---|---|---|---|
+| 109 | Zaag Bass | Synth | – | Zaag: Wavefold + asymmetrischer Drive (Hardtekk-Säge) | Detune der 2. Säge |
+| 110 | Screech Lead | Synth | – | Scream: Drive + Formant-Peak (Hardstyle/Raw) | Detune (3 Sägen) |
+| 111 | 808 Bass | Synth | – | Drive | Pitch Drop beim Anschlag 0…+24 HT |
+| 112 | FM Growl | Synth | – | Growl: FM-Index + Feedback | Formant (Bandpass-Lage) |
+| 113 | Kick Zaag | Kick | – | Zaag: Sägen-Buzz im Kick-Tail | Tune ±24 HT (SEMITONES24) |
+| 114 | Kick Hardstyle | Kick | – | Distortion | Tail Pitch ±24 HT (SEMITONES24) |
+
+Alle v3.1-Modelle laufen 2× überabgetastet (Halbband-Dezimator), Pegel über `level_trims.inc` auf −16 LUFS.
 
 Drum ROM: One-Shot, Velocity intern, PITCH = Abspielrate, DECAY < 1 verkürzt (exp. Fade).
 

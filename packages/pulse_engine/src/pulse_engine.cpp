@@ -334,6 +334,7 @@ PE_API int32_t pe_set_step(pe_engine* e, int32_t part, int32_t step, int32_t on,
         !std::isfinite(gate))
       return PE_ERR_INVALID_ARG;
     c.b = 1;
+    c.extra = static_cast<int32_t>(static_cast<uint32_t>(on) & 0xffffu);  // v3.1 step flags
     c.n[0] = static_cast<int8_t>(n0);
     c.n[1] = static_cast<int8_t>(n1);
     c.n[2] = static_cast<int8_t>(n2);

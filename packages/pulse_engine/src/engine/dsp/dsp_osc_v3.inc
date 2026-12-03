@@ -230,6 +230,10 @@ void initV3(OscState& s, const OscDef& d, bool wasActive, bool wasStarted) noexc
     default:
       break;
   }
+  if (d.model >= M_V31_FIRST) {
+    initV31(s, d);
+    return;
+  }
   if (d.model == M_V3_ROM || d.model == M_V3_DRUMROM) {
     const int idx = d.model == M_V3_DRUMROM ? s.wave : romDrumCount() + s.wave;
     if (!romLoad(s, romView(s, idx))) {
@@ -821,7 +825,8 @@ void runV3(OscState& s, const OscDef& d, float* __restrict outL, float* __restri
       break;
     }
     default:
-      std::fill(outL, outL + n, 0.0f);
+      if (d.model >= M_V31_FIRST) runV31(s, d, outL, n);
+      else std::fill(outL, outL + n, 0.0f);
       break;
   }
   hbFlush(s.hb[0]);

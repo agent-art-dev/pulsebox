@@ -1,5 +1,5 @@
 // Pushes patterns to the engine exactly like the app (GroovePattern.pushTo /
-// SongArranger.pushPosition, schema v3: clear, pattern-scoped globals, all 40
+// SongArranger.pushPosition, schema v3: clear, pattern-scoped globals, all 41
 // params of all 16 parts, ON steps, motion, accent tracks, FX slots) and
 // renders offline: single patterns (loops + tail) and whole songs in ONE
 // continuous engine pass (position k+1 pushed to PENDING while k plays and
@@ -7,7 +7,7 @@
 
 import {
   GLOBAL_BY_NAME, GLOBAL_PARAMS, MAX_STEPS, PART_PARAMS, TABLE_PART_PARAMS, FX_PARAM, EV, OUT_EV, ACCENT_PART_DRUM, ACCENT_PART_SYNTH,
-  OSC_CAT_SAMPLE, OSC_CAT_AUDIO_IN, beatByName, isDrumCategory, arpScaleMask, type TableKey,
+  OSC_CAT_SAMPLE, OSC_CAT_AUDIO_IN, beatByName, isDrumCategory, arpScaleMask, packStepFlags, STEP_CONDITIONS, type TableKey,
 } from '../domain/constants.js';
 import {
   engineGate, lengthSteps, loopSecondsAt, loopTicks, mfxHasDataAt, accentEngineLevel, clampFxInput, legacyChainValue, partParam, patternAt,
@@ -71,7 +71,8 @@ export function pushPart(eng: Engine, part: Part, i: number, mute?: boolean) {
   part.steps.forEach((s, k) => {
     if (!s) return;
     const n = [...s.notes, -1, -1, -1, -1];
-    eng.cmd('pe_set_step', i, k, 1, n[0], n[1], n[2], n[3], s.velocity, engineGate(s));
+    const flags = packStepFlags(s.chance ?? 100, s.cond ? Math.max(0, (STEP_CONDITIONS as readonly string[]).indexOf(s.cond)) : 0, s.micro ?? 0);
+    eng.cmd('pe_set_step', i, k, flags, n[0], n[1], n[2], n[3], s.velocity, engineGate(s));
   });
   for (const [name, lane] of Object.entries(part.motion)) {
     const id = PART_PARAMS.find((d) => d.name === name)!.id;

@@ -108,6 +108,19 @@ class PatternsTile extends StatelessWidget {
               playing: playing && i == playingIdx,
               queued: i == queued,
               onTap: () => pc.select(i),
+              onAddToSong: () {
+                final songs = gb.songs;
+                final last = songs.blocks.isEmpty ? null : songs.blocks.last;
+                if (last != null && last.pattern == i && last.position.noteOffset == 0 &&
+                    last.position.bpm == null && last.position.mutes == null) {
+                  songs.setBlockRepeats(songs.blocks.length - 1, last.repeats + 1);
+                } else {
+                  songs.addBlock(i);
+                }
+                final b = songs.blocks.last;
+                gb.session.message.value = '${Project.patternLabel(i)} → ${songs.song.name}: '
+                    'block ${songs.blocks.length} × ${b.repeats}';
+              },
             );
             if (bounded) {
               return ListView.builder(

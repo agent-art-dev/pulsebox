@@ -6,6 +6,9 @@ analyzer:
     strict-raw-types: true
   errors:
     missing_required_param: error
+  exclude:
+    - build/**
+    - web/**
 
 linter:
   rules:

@@ -162,6 +162,7 @@ float clampPartParam(int id, float v) noexcept {
     case PE_P_FX_SELECT: return std::round(clampf(v, 0.0f, static_cast<float>(kFxSlots - 1)));  // 0..7
     case PE_P_CHOKE_GROUP: return std::round(clampf(v, 0.0f, static_cast<float>(PE_MAX_CHOKE_GROUPS)));
     case PE_P_BASE_NOTE: return std::round(clampf(v, 0.0f, 127.0f));
+    case PE_P_PART_LENGTH: return std::round(clampf(v, 0.0f, static_cast<float>(kMaxSteps)));
     default: return clampf(v, 0.0f, 1.0f);
   }
 }
@@ -178,6 +179,7 @@ float clampGlobalParam(int id, float v) noexcept {
     case PE_G_MFX_ON:
     case PE_G_AUDIO_IN_THRU:
     case PE_G_TUBE_ON:
+    case PE_G_FILL:
     case PE_G_ARP_ON: return v >= 0.5f ? 1.0f : 0.0f;
     case PE_G_METRONOME: return v >= 1.5f ? 2.0f : (v >= 0.5f ? 1.0f : 0.0f);
     case PE_G_INPUT_GAIN: return clampf(v, 0.0f, 4.0f);
@@ -236,6 +238,7 @@ float defaultPartParam(int part, int id) noexcept {
     case PE_P_CHOKE_GROUP:
     case PE_P_OUT_BUS:
     case PE_P_GLIDE_MODE:
+    case PE_P_PART_LENGTH:
     case PE_P_PART_KIND: return 0.0f;
     default: break;
   }

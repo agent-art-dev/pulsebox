@@ -206,23 +206,21 @@ class _LaneHint extends StatelessWidget {
                 compact: short,
               )
             : null;
-        final Widget? control = switch (lane) {
+        final Widget control = switch (lane) {
           StepLane.accentDrum || StepLane.accentSynth => _AccentLevel(
             group: group!,
             color: color,
           ),
           StepLane.roll => _RollHits(hits: rollHits, color: color),
-          StepLane.notes => null,
+          StepLane.notes => _PartLengthButton(part: part, color: color),
         };
         if (stacked) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Row(children: <Widget>[dot, Expanded(child: label)]),
-              if (control != null) ...<Widget>[
-                const SizedBox(height: 4),
-                control,
-              ],
+              const SizedBox(height: 4),
+              control,
               if (join != null) ...<Widget>[
                 const SizedBox(height: 4),
                 join,
@@ -237,9 +235,12 @@ class _LaneHint extends StatelessWidget {
               dot,
               Expanded(child: label),
               if (join != null) join,
-              if (control != null)
-                SizedBox(
-                  width: lane == StepLane.roll ? 96 : (short ? 140 : 190),
+              SizedBox(
+                  width: lane == StepLane.roll
+                      ? 96
+                      : lane == StepLane.notes
+                      ? 104
+                      : (short ? 140 : 190),
                   child: control,
                 ),
             ],
@@ -247,6 +248,114 @@ class _LaneHint extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// LENGTH of the part (polymeter): "PATTERN" follows the pattern length,
+/// otherwise the part loops its own first n steps. Tap = presets + fine
+/// stepper.
+class _PartLengthButton extends StatelessWidget {
+  const _PartLengthButton({required this.part, required this.color});
+
+  final int part;
+  final Color color;
+
+  static const List<int> presets = <int>[0, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 24, 32, 48, 64];
+
+  static String label(int len) => len <= 0 ? 'PATTERN' : '$len';
+
+  @override
+  Widget build(BuildContext context) {
+    final gb = SessionScope.of(context);
+    final sl = gb.slices;
+    return Select<int>(
+      listenable: sl.partSound(part),
+      debugLabel: 'part-length',
+      select: () => gb.session.pattern.parts[part][PartParam.partLength].round(),
+      builder: (context, len, _) => LampButton(
+        key: const ValueKey<String>('part-length'),
+        label: 'LEN ${label(len)}',
+        lit: len > 0,
+        color: color,
+        height: 30,
+        tooltip: len > 0
+            ? 'Part loops its own $len steps (polymeter) – tap to change'
+            : 'Part follows the pattern length – tap for an own length (polymeter)',
+        onPressed: () => unawaited(_pick(context, gb, len)),
+      ),
+    );
+  }
+
+  Future<void> _pick(BuildContext context, Groovebox gb, int current) async {
+    var v = current;
+    final r = await showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => AlertDialog(
+          key: const ValueKey<String>('part-length-dialog'),
+          title: Text('Length of ${pad2(part + 1)} ${gb.session.pattern.parts[part].name}'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  'PATTERN: the part follows the pattern length. With its own '
+                  'length the part loops its first steps independently – e.g. '
+                  '3 or 5 steps against a 16-step beat (polymeter).',
+                  style: PulseText.muted.copyWith(fontSize: 12),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    for (final p in presets)
+                      ChoiceChip(
+                        key: ValueKey<String>('part-len-$p'),
+                        label: Text(label(p)),
+                        selected: v == p,
+                        onSelected: (_) => set(() => v = p),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    IconButton(
+                      onPressed: v > 0 ? () => set(() => v--) : null,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    Expanded(
+                      child: Text(
+                        label(v),
+                        key: const ValueKey<String>('part-len-value'),
+                        textAlign: TextAlign.center,
+                        style: PulseText.button,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: v < PeConst.maxSteps ? () => set(() => v++) : null,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            FilledButton(
+              key: const ValueKey<String>('part-len-ok'),
+              onPressed: () => Navigator.of(context).pop(v),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (r != null && r != current) gb.sequencer.setPartLength(r, part: part);
   }
 }
 
@@ -488,6 +597,9 @@ abstract final class StepCellBits {
 
   /// Notes lane: the step is accented for the part's accent group.
   static const int accentMark = 256;
+
+  /// Notes lane: chance < 100 %, a condition or micro timing (v3.1).
+  static const int trigMark = 512;
 }
 
 /// Cell codes of [lane] for [part] (see [StepCellBits]).
@@ -497,7 +609,10 @@ List<int> stepCells(Groovebox gb, int part, StepLane lane) {
   final ps = sl.patternSettings.value;
   final len = ps.lengthBars * PeConst.stepsPerBar;
   final model = gb.session.pattern.parts[part];
-  bool playable(int i) => i < len && i % PeConst.stepsPerBar < ps.lastStep;
+  final partLen = model[PartParam.partLength].round();
+  bool playable(int i) => partLen > 0
+      ? i < partLen
+      : i < len && i % PeConst.stepsPerBar < ps.lastStep;
   bool noteAt(int i) => i < steps.length && steps[i].on;
   final out = List<int>.filled(PeConst.maxSteps, 0);
   switch (lane) {
@@ -517,6 +632,10 @@ List<int> stepCells(Groovebox gb, int part, StepLane lane) {
             c |= (st.velocity * 3).round().clamp(0, 3) << StepCellBits.velShift;
             if (model.rollAt(i)) c |= StepCellBits.rollMark;
             if (accents != null && accents.steps[i]) c |= StepCellBits.accentMark;
+            if (st.hasTrigFlags) {
+              // value bits so a changed chance / condition repaints the badge
+              c |= StepCellBits.trigMark | (st.chance << 10) | (st.condition.value << 17) | ((st.micro & 0xf) << 21);
+            }
             holdUntil = playedIndex + st.gate;
           } else if (playedIndex < holdUntil - 0.999 && holdUntil > playedIndex) {
             c |= StepCellBits.held;
@@ -545,6 +664,16 @@ List<int> stepCells(Groovebox gb, int part, StepLane lane) {
       }
   }
   return out;
+}
+
+/// Short badge for a step's chance / condition / micro timing.
+String _trigLabel(SeqStep st) {
+  final parts = <String>[
+    if (st.condition != StepCondition.none) st.condition.label,
+    if (st.chance < 100) '${st.chance}%',
+    if (st.micro != 0) st.micro > 0 ? '›' : '‹',
+  ];
+  return parts.join(' ');
 }
 
 void _tapStep(BuildContext context, SequencerController seq, StepLane lane, int step) {
@@ -837,6 +966,7 @@ class _StepCell extends StatelessWidget {
     final hasNote = code & StepCellBits.ghost != 0;
     final rollMark = code & StepCellBits.rollMark != 0;
     final accentMark = code & StepCellBits.accentMark != 0;
+    final trigMark = code & StepCellBits.trigMark != 0;
     final vel = (code >> StepCellBits.velShift) & 3;
     final Color fill;
     if (on) {
@@ -899,6 +1029,16 @@ class _StepCell extends StatelessWidget {
             ),
           ),
         ),
+      if (trigMark && on && lane == StepLane.notes)
+        Positioned(
+          right: 3,
+          bottom: 2,
+          child: Text(
+            _trigLabel(seq.stepAt(step)),
+            key: ValueKey<String>('step-trig-mark-$step'),
+            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Pc.onColor(fill)),
+          ),
+        ),
       if (rollMark)
         Positioned(
           right: 2,
@@ -920,6 +1060,7 @@ class _StepCell extends StatelessWidget {
         }),
       if (accentMark) 'accented',
       if (rollMark) 'roll',
+      if (trigMark && on) _trigLabel(seq.stepAt(step)),
       if (hasNote && lane != StepLane.notes) 'has note',
       if (dim) 'not played',
     ];

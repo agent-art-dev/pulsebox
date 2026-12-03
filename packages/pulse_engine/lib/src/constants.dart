@@ -289,7 +289,13 @@ enum PartParam {
 
   /// Ribbon/slider centre note (the model keeps it equal to
   /// `Part.lastNote`).
-  baseNote(39, 0, 127, 60, discrete: true);
+  baseNote(39, 0, 127, 60, discrete: true),
+
+  // ---- v3.1 (appended) ----
+
+  /// Own part length in steps (polymeter): 0 = follow the pattern
+  /// (LENGTH / LAST STEP), 1..128 = the part loops its first n steps.
+  partLength(40, 0, 128, 0, discrete: true);
 
   const PartParam(
     this.value,
@@ -317,7 +323,7 @@ enum PartParam {
   bool get isInteger => table != null || discrete;
 
   /// PE_P_COUNT.
-  static const int count = 40;
+  static const int count = 41;
 
   /// The motion-capable parameters, in id order.
   static final List<PartParam> motionParams = List<PartParam>.unmodifiable(
@@ -437,7 +443,12 @@ enum GlobalParam {
   // ---- dynamic FX slots (appended, ABI 3): pattern-scoped ----
 
   /// Number of existing FX slots 1..[PeConst.fxSlotsMax] (default 3).
-  fxSlotCount(29, 1, 8, 3, ParamScope.pattern, discrete: true);
+  fxSlotCount(29, 1, 8, 3, ParamScope.pattern, discrete: true),
+
+  // ---- v3.1 (appended): performance-scoped ----
+
+  /// FILL: steps with the FILL condition play, !FILL steps rest.
+  fill(30, 0, 1, 0, ParamScope.performance, discrete: true);
 
   const GlobalParam(
     this.value,
@@ -461,7 +472,7 @@ enum GlobalParam {
   bool get isInteger => table != null || discrete;
 
   /// PE_G_COUNT.
-  static const int count = 30;
+  static const int count = 31;
 
   double clamp(double v) {
     final c = v.isNaN ? defaultValue : v.clamp(min, max).toDouble();
@@ -797,4 +808,63 @@ enum CaptureState {
 
   static CaptureState fromValue(int value) =>
       (value >= 0 && value < values.length) ? values[value] : idle;
+}
+
+
+/// Step condition (v3.1, `pe_set_step` flags bits 8..11). A:B plays the step
+/// in loop A of every B loops (the part's own loops for polymeter parts).
+enum StepCondition {
+  none(0, '—'),
+  c1of2(1, '1:2'),
+  c2of2(2, '2:2'),
+  c1of3(3, '1:3'),
+  c2of3(4, '2:3'),
+  c3of3(5, '3:3'),
+  c1of4(6, '1:4'),
+  c2of4(7, '2:4'),
+  c3of4(8, '3:4'),
+  c4of4(9, '4:4'),
+  first(10, '1ST'),
+  notFirst(11, '!1ST'),
+  fill(12, 'FILL'),
+  notFill(13, '!FILL');
+
+  const StepCondition(this.value, this.label);
+  final int value;
+  final String label;
+
+  static StepCondition fromValue(int v) {
+    for (final c in values) {
+      if (c.value == v) return c;
+    }
+    return none;
+  }
+
+  /// Parses a label ('1:2', 'FILL', '!1ST', …; case-insensitive).
+  static StepCondition? tryParse(String s) {
+    final t = s.trim().toUpperCase();
+    for (final c in values) {
+      if (c.label == t || c.name.toUpperCase() == t) return c;
+    }
+    if (t.isEmpty || t == 'NONE') return none;
+    return null;
+  }
+}
+
+/// Packs the v3.1 step flags into `pe_set_step`'s `on` argument (also the
+/// blob step record bytes 2 + 3). [chance] 1..100 %, [micro] −8..7 (1/16
+/// step, late > 0). Plain "on" (100 %, no condition, on the grid) is 1.
+int packStepFlags({int chance = 100, StepCondition condition = StepCondition.none, int micro = 0}) {
+  final c = chance.clamp(1, 100);
+  final m = micro.clamp(-8, 7);
+  return (c >= 100 ? 1 : c + 1) | (condition.value << 8) | ((m & 0xf) << 12);
+}
+
+/// Inverse of [packStepFlags]: (chance, condition, micro).
+(int, StepCondition, int) unpackStepFlags(int flags) {
+  final b = flags & 0xff;
+  final chance = b <= 1 || b > 100 ? 100 : b - 1;
+  final cond = StepCondition.fromValue((flags >> 8) & 0xf);
+  final m = (flags >> 12) & 0xf;
+  return (chance, cond, m >= 8 ? m - 16 : m);
 }

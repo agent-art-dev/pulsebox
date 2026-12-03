@@ -352,10 +352,13 @@ abstract final class _Sec {
 }
 
 final class _BlobStep {
-  _BlobStep(this.notes, this.velocity, this.gate);
+  _BlobStep(this.notes, this.velocity, this.gate, this.flags);
   final List<int> notes; // 4 entries, -1 = none
   final double velocity;
   final double gate;
+
+  /// v3.1 step flags (`pe_set_step` on, 16 bits; 1 = plain on).
+  final int flags;
 }
 
 final class _BlobEvent {
@@ -461,6 +464,7 @@ final class PatternBlobEncoder with EngineCommandEncoder {
             <int>[i(3), i(4), i(5), i(6)],
             d(7),
             d(8),
+            i(2) & 0xffff,
           );
         }
       case 'pe_set_motion':
@@ -564,8 +568,8 @@ final class PatternBlobEncoder with EngineCommandEncoder {
         w
           ..u8(k ~/ _steps)
           ..u8(k % _steps)
-          ..u8(1)
-          ..u8(0);
+          ..u8(r.flags & 0xff == 0 ? 1 : r.flags & 0xff)
+          ..u8((r.flags >> 8) & 0xff);
         for (final n in r.notes) {
           w.i8(n);
         }
@@ -800,7 +804,7 @@ List<EngineCommand> decodePatternBlob(Uint8List blob) {
             EngineCommand.raw('pe_set_step', <num>[
               d.getUint8(p),
               d.getUint8(p + 1),
-              1,
+              d.getUint8(p + 2) | (d.getUint8(p + 3) << 8),
               d.getInt8(p + 4),
               d.getInt8(p + 5),
               d.getInt8(p + 6),
