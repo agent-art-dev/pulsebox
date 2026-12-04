@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:pulse_engine/pulse_engine.dart';
 
 import '../data/models/models.dart';
+import '../data/presets/factory_patterns.dart';
 import '../data/repository/project_repository.dart';
 import '../data/repository/project_repository_base.dart';
 import '../data/repository/recording_store.dart';
@@ -153,9 +154,12 @@ class Groovebox {
     }
     final repo = repository ?? ProjectRepository();
     final load = await repo.load();
+    // Saved projects from before the v3.1 examples get them once, in free
+    // slots (A11 on); the factory project already has them.
+    final project = FactoryPatterns.seedExamples(load.project);
     final session = GrooveboxSession(
       engine: e,
-      project: load.project,
+      project: project,
       repository: repo,
       sampleStore: sampleStore ?? createSampleStore(),
       platform: platform ??

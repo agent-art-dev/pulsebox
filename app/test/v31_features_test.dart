@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pulse_engine/pulse_engine.dart';
 import 'package:pulsebox/data/models/models.dart';
+import 'package:pulsebox/data/presets/factory_patterns.dart';
 import 'package:pulsebox/logic/midi_file.dart';
 
 import 'test_rig.dart';
@@ -179,6 +180,83 @@ void main() {
         if (bytes[i] == 0x99 && bytes[i + 2] > 0) ons++;
       }
       expect(ons, 3, reason: 'one kick per loop on the drum channel');
+    });
+  });
+
+  group('v3.1 example patterns', () {
+    test('lengths 4, 4, 6, 6, 8, 8 bars and factory slots A11–A16', () {
+      final ex = FactoryPatterns.examples();
+      expect(ex.map((p) => p.lengthBars).toList(), <int>[4, 4, 6, 6, 8, 8]);
+      final f = FactoryPatterns.project();
+      for (var i = 0; i < 6; i++) {
+        expect(f.patterns[10 + i].name, ex[i].name);
+        expect(f.patternSets[0][10 + i], 10 + i);
+      }
+      expect(f.settings.examplesVersion, FactoryPatterns.examplesVersion);
+      // every example has notes in several parts and uses v3.1 features
+      expect(ex.any((p) => p.parts.any((x) => x[PartParam.partLength] > 0)), isTrue);
+      expect(ex.any((p) => p.parts.any((x) => x.steps.any((s) => s.hasTrigFlags))), isTrue);
+      for (final p in ex) {
+        expect(p.parts.where((x) => x.steps.any((s) => s.on)).length, greaterThanOrEqualTo(5), reason: p.name);
+      }
+    });
+
+    test('older projects get them once, into free slots only', () {
+      final mine = GroovePattern(name: 'MY BEAT');
+      final old = Project(patterns: <GroovePattern>[
+        for (var i = 0; i < 11; i++) i == 10 ? mine : GroovePattern(name: 'P$i'),
+      ]);
+      expect(old.settings.examplesVersion, 0);
+      final seeded = FactoryPatterns.seedExamples(old);
+      expect(seeded.patterns[10].name, 'MY BEAT', reason: 'user pattern kept');
+      expect(seeded.patterns[11].name, 'ZAAG RUNNER');
+      expect(seeded.patterns[16].name, 'SUNRISE EIGHT');
+      expect(seeded.settings.examplesVersion, FactoryPatterns.examplesVersion);
+      expect(identical(FactoryPatterns.seedExamples(seeded), seeded), isTrue);
+      // marker lost (e.g. external tool) -> no duplicates
+      final again = FactoryPatterns.seedExamples(
+        seeded.copyWith(settings: seeded.settings.copyWith(examplesVersion: 0)),
+      );
+      expect(again.patterns.where((p) => p.name == 'ZAAG RUNNER').length, 1);
+    });
+
+    test('v1 examples are replaced by the current version, user slots kept', () {
+      final v1 = GroovePattern(name: 'ZAAG RUNNER');
+      final old = Project(
+        patterns: <GroovePattern>[
+          for (var i = 0; i < 12; i++)
+            i == 11 ? v1 : GroovePattern(name: 'P$i'),
+        ],
+        settings: const GlobalSettings(examplesVersion: 1),
+      );
+      final seeded = FactoryPatterns.seedExamples(old);
+      expect(seeded.patterns[11].name, 'ZAAG RUNNER');
+      expect(seeded.patterns[11].lengthBars, 4, reason: 'replaced in place');
+      expect(seeded.patterns[11].parts[11].steps.any((s) => s.on), isTrue);
+      expect(seeded.patterns[10].name, 'P10');
+      expect(seeded.patterns.where((p) => p.name == 'ZAAG RUNNER').length, 1);
+      expect(seeded.patterns.where((p) => p.name == 'SUNRISE EIGHT').length, 1);
+      expect(seeded.settings.examplesVersion, FactoryPatterns.examplesVersion);
+    });
+
+    test('examples are through-composed and survive a JSON round trip', () {
+      for (final p in FactoryPatterns.examples()) {
+        final lead = p.parts[11];
+        final steps = <int>[
+          for (var s = 0; s < p.lengthBars * 16; s++)
+            if (lead.steps[s].on) s,
+        ];
+        // the melody spans the whole pattern, not just the first bar
+        expect(steps.last ~/ 16, p.lengthBars - 1, reason: p.name);
+        // bars are not copies of each other
+        final bars = <String>{
+          for (var b = 0; b < p.lengthBars; b++)
+            [for (var s = b * 16; s < b * 16 + 16; s++) lead.steps[s].on ? lead.steps[s].notes.join(',') : '-'].join('|'),
+        };
+        expect(bars.length, greaterThan(p.lengthBars ~/ 2), reason: p.name);
+        final back = GroovePattern.fromJson(p.toJson());
+        expect(back.toJson(), p.toJson(), reason: p.name);
+      }
     });
   });
 }

@@ -65,6 +65,7 @@ final class GlobalSettings {
     this.arpControlSwapped = false,
     this.metronomeOnAux = false,
     this.classicMode = true,
+    this.examplesVersion = 0,
     MidiMap? midi,
   }) : _midi = midi;
 
@@ -117,6 +118,11 @@ final class GlobalSettings {
   /// changing the beat resets the last step (16 / 12).
   final bool classicMode;
 
+  /// Version of the example patterns already added to this project (see
+  /// `FactoryPatterns.seedExamples`); older projects get new examples once,
+  /// into free slots.
+  final int examplesVersion;
+
   final MidiMap? _midi;
 
   /// Per-part MIDI map.
@@ -143,6 +149,7 @@ final class GlobalSettings {
     bool? arpControlSwapped,
     bool? metronomeOnAux,
     bool? classicMode,
+    int? examplesVersion,
     MidiMap? midi,
   }) => GlobalSettings(
     metronomeMode: metronomeMode ?? this.metronomeMode,
@@ -167,6 +174,7 @@ final class GlobalSettings {
     arpControlSwapped: arpControlSwapped ?? this.arpControlSwapped,
     metronomeOnAux: metronomeOnAux ?? this.metronomeOnAux,
     classicMode: classicMode ?? this.classicMode,
+    examplesVersion: examplesVersion ?? this.examplesVersion,
     midi: midi ?? _midi,
   );
 
@@ -189,6 +197,7 @@ final class GlobalSettings {
     'arpControlSwapped': arpControlSwapped,
     'metronomeOnAux': metronomeOnAux,
     'classicMode': classicMode,
+    'examplesVersion': examplesVersion,
     'midi': midi.toJson(),
   };
 
@@ -221,6 +230,7 @@ final class GlobalSettings {
       arpControlSwapped: readBool(json, 'arpControlSwapped', d.arpControlSwapped),
       metronomeOnAux: readBool(json, 'metronomeOnAux', d.metronomeOnAux),
       classicMode: readBool(json, 'classicMode', readBool(json, 'mxMode', d.classicMode)),  // 'mxMode' = pre-rename key
+      examplesVersion: readInt(json, 'examplesVersion', d.examplesVersion, min: 0, max: 1000),
       midi: json['midi'] is Map ? MidiMap.fromJson(asJsonMap(json['midi'])) : null,
     );
   }

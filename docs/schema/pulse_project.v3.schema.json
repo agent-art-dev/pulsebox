@@ -973,6 +973,12 @@
         },
         "midi": {
           "$ref": "#/$defs/MidiMap"
+        },
+        "examplesVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "v3.1: version of the example patterns already added to this project (older projects get new examples once, into free slots)."
         }
       },
       "additionalProperties": false

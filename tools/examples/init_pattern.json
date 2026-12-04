@@ -1,0 +1,320 @@
+{
+ "name": "INIT",
+ "bpm": 120.0,
+ "swing": 0.0,
+ "lengthBars": 1,
+ "lastStep": 16,
+ "beat": "sixteenth",
+ "level": 0.8,
+ "key": 0,
+ "scale": "minor",
+ "chordSet": 0,
+ "grooveType": 0,
+ "grooveDepth": 0.5,
+ "mfxHold": false,
+ "chainRepeat": 1,
+ "chainTo": null,
+ "arpType": 0,
+ "arpScale": "chromatic",
+ "arpSpan": 2,
+ "rollType": 2,
+ "tables": {
+  "groove": "off",
+  "arp": "up|gate"
+ },
+ "fxChain": "parallel",
+ "fxRouting": "slots",
+ "fx": [
+  {
+   "type": 0,
+   "name": "delay",
+   "p1": 0.5,
+   "p2": 0.5,
+   "on": false
+  },
+  {
+   "type": 0,
+   "name": "reverb hall|hall|reverb",
+   "p1": 0.5,
+   "p2": 0.3,
+   "on": true
+  },
+  {
+   "type": 0,
+   "name": "bpm delay|delay",
+   "p1": 0.5,
+   "p2": 0.4,
+   "on": true
+  }
+ ],
+ "accent": {
+  "drum": {
+   "steps": [],
+   "level": 0.5
+  },
+  "synth": {
+   "steps": [],
+   "level": 0.5
+  }
+ },
+ "parts": [
+  {
+   "name": "KICK",
+   "kind": "drum",
+   "p": {
+    "level": 0.95,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "kick deep|kick 1|kick#kick",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "SNARE",
+   "kind": "drum",
+   "p": {
+    "level": 0.75,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "snare tight|snare 1|snare#snare",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "CLAP",
+   "kind": "drum",
+   "p": {
+    "level": 0.7,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "clap#clap",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "C.HAT",
+   "kind": "drum",
+   "p": {
+    "level": 0.55,
+    "pan": -0.1,
+    "decay": 0.35,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0,
+    "chokeGroup": 1.0
+   },
+   "tables": {
+    "oscType": "hat closed|closed hat|closed|chh#hat",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "O.HAT",
+   "kind": "drum",
+   "p": {
+    "level": 0.5,
+    "pan": 0.1,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0,
+    "chokeGroup": 1.0
+   },
+   "tables": {
+    "oscType": "hat open|open hat|open|ohh#hat",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "TOM",
+   "kind": "drum",
+   "p": {
+    "level": 0.7,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "tom low|low tom|tom#tom",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "PERC",
+   "kind": "drum",
+   "p": {
+    "level": 0.55,
+    "pan": 0.25,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "cowbell|conga|perc#perc",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "CYMBAL",
+   "kind": "drum",
+   "p": {
+    "level": 0.45,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "crash|ride|cymbal#cymbal",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "RIM",
+   "kind": "drum",
+   "p": {
+    "level": 0.6,
+    "pan": -0.25,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "rim|clave|stick#perc",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "SHAKER",
+   "kind": "drum",
+   "p": {
+    "level": 0.45,
+    "pan": 0.3,
+    "mfxSend": 1.0,
+    "accentGroup": 1.0
+   },
+   "tables": {
+    "oscType": "shaker|maracas|perc#perc",
+    "filterType": "off#off",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "BASS",
+   "kind": "synth",
+   "p": {
+    "level": 0.75,
+    "glide": 0.1,
+    "cutoff": 0.35,
+    "resonance": 0.4,
+    "egInt": 0.5,
+    "decay": 0.35,
+    "voiceAssign": 1.0,
+    "accentGroup": 2.0
+   },
+   "tables": {
+    "oscType": "saw#synth",
+    "filterType": "lpf 24|lp 24|lpf|low#lowPass",
+    "modType": "off"
+   },
+   "lastNote": 36
+  },
+  {
+   "name": "LEAD",
+   "kind": "synth",
+   "p": {
+    "level": 0.5,
+    "cutoff": 0.6,
+    "resonance": 0.25,
+    "egInt": 0.3,
+    "decay": 0.4,
+    "mfxSend": 1.0,
+    "accentGroup": 2.0
+   },
+   "tables": {
+    "oscType": "square|pulse#synth",
+    "filterType": "lpf 12|lp 12|lpf|low#lowPass",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "PAD",
+   "kind": "synth",
+   "p": {
+    "level": 0.45,
+    "cutoff": 0.55,
+    "attack": 0.5,
+    "decay": 0.8,
+    "mfxSend": 1.0,
+    "voiceAssign": 2.0,
+    "accentGroup": 2.0
+   },
+   "tables": {
+    "oscType": "supersaw|super saw|saw#synth",
+    "filterType": "lpf 12|lp 12|lpf|low#lowPass",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "CHORD",
+   "kind": "synth",
+   "p": {
+    "level": 0.5,
+    "cutoff": 0.5,
+    "resonance": 0.2,
+    "egInt": 0.35,
+    "decay": 0.45,
+    "mfxSend": 1.0,
+    "voiceAssign": 2.0,
+    "accentGroup": 2.0
+   },
+   "tables": {
+    "oscType": "saw|pulse#synth",
+    "filterType": "lpf 24|lp 24|lpf|low#lowPass",
+    "modType": "off"
+   }
+  },
+  {
+   "name": "PLUCK",
+   "kind": "synth",
+   "p": {
+    "level": 0.55,
+    "cutoff": 0.7,
+    "decay": 0.3,
+    "mfxSend": 1.0,
+    "voiceAssign": 3.0,
+    "accentGroup": 2.0
+   },
+   "tables": {
+    "oscType": "triangle|sine#synth",
+    "filterType": "lpf 12|lp 12|lpf|low#lowPass",
+    "modType": "off"
+   },
+   "lastNote": 72
+  },
+  {
+   "name": "FX",
+   "kind": "synth",
+   "p": {
+    "level": 0.35,
+    "cutoff": 0.5,
+    "resonance": 0.5,
+    "attack": 0.4,
+    "decay": 0.7,
+    "mfxSend": 1.0,
+    "accentGroup": 2.0
+   },
+   "tables": {
+    "oscType": "noise white|noise#noise",
+    "filterType": "bpf|band#bandPass",
+    "modType": "off"
+   }
+  }
+ ]
+}
